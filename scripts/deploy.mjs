@@ -56,17 +56,33 @@ function readEnvFile(name) {
 }
 
 /**
- * Runs a command and stops on failure. On Windows, npm / npx / firebase are .cmd files that need a
- * shell, and a shell joins arguments with spaces, so every argument is quoted into one command
- * line here (otherwise "-m TEST main@abc" splits into several arguments).
+ * Runs a Node.js program (TypeScript, Vitest, Vite, Firebase CLI) directly with this Node, without
+ * a shell. Arguments are passed as a list, so nothing in them is ever interpreted by a shell; this
+ * also works the same on Windows, where npm/npx/firebase are .cmd files that would need one.
  */
-function run(cmd, args, env) {
-  const line = [cmd, ...args].map((a) => (/[\s"&|<>^]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a)).join(' ');
-  const res =
-    process.platform === 'win32'
-      ? spawnSync(line, { stdio: 'inherit', shell: true, env })
-      : spawnSync(cmd, args, { stdio: 'inherit', env });
-  if (res.status !== 0) stop(`"${line}" failed.`);
+function runNode(label, script, args, env) {
+  const res = spawnSync(process.execPath, [script, ...args], { stdio: 'inherit', env });
+  if (res.status !== 0) stop(`${label} failed.`);
+}
+
+/** Path of a tool inside this project's node_modules (installed by npm ci). */
+function localTool(relPath) {
+  const file = path.join(ROOT, 'node_modules', relPath);
+  if (!existsSync(file)) stop(`${relPath} is missing. Run:  npm ci`);
+  return file;
+}
+
+/** Path of the Firebase CLI's program file (installed in the project or globally with npm). */
+function firebaseCli() {
+  const candidates = [path.join(ROOT, 'node_modules', 'firebase-tools')];
+  try {
+    candidates.push(path.join(execSync('npm root -g', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(), 'firebase-tools'));
+  } catch {
+    /* npm not on PATH */
+  }
+  const dir = candidates.find((d) => existsSync(path.join(d, 'lib', 'bin', 'firebase.js')));
+  if (!dir) stop('Firebase CLI not found. Install it with:  npm install -g firebase-tools');
+  return path.join(dir, 'lib', 'bin', 'firebase.js');
 }
 
 const REQUIRED = [
@@ -140,9 +156,9 @@ async function main() {
   if (flags.has('--skip-tests') && !live) warn('Skipping tests (--skip-tests).');
   else {
     step('Type check');
-    run('npm', ['run', 'typecheck']);
+    runNode('The type check', localTool('typescript/bin/tsc'), ['--noEmit']);
     step('Automated tests');
-    run('npm', ['test']);
+    runNode('The automated tests', localTool('vitest/vitest.mjs'), ['run']);
   }
 
   // 4. Build with ONLY this environment's settings ------------------------------------------------
@@ -155,7 +171,7 @@ async function main() {
     ...Object.keys(env)
   ]);
   for (const k of known) if (k.startsWith('VITE_')) buildEnv[k] = env[k] ?? '';
-  run('npx', ['vite', 'build', '--mode', target], buildEnv);
+  runNode('The build', localTool('vite/bin/vite.js'), ['build', '--mode', target], buildEnv);
 
   // 5. The built site must point at the intended project only --------------------------------------
   step('Checking the built site');
@@ -179,7 +195,7 @@ async function main() {
 
   // 7. Publish rules + site together ----------------------------------------------------------------
   step(`Publishing database rules and site to ${label}`);
-  run('firebase', ['deploy', '--only', 'firestore:rules,hosting', '--project', target, '-m', `${label}-${gitInfo}`]);
+  runNode('firebase deploy', firebaseCli(), ['deploy', '--only', 'firestore:rules,hosting', '--project', target, '-m', `${label} ${gitInfo}`]);
   green(`${label} is updated (${gitInfo}). Ask users to reload the page (Ctrl+Shift+R) if they had it open.`);
 }
 
