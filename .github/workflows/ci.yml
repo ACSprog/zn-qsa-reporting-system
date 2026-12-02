@@ -81,12 +81,12 @@ jobs:
           curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz | tar xz gitleaks
           ./gitleaks git --redact --verbose --exit-code 1 .
 
-  # Needs "Dependency graph" switched on (repository Settings -> Code security). Skipped on a
-  # private repository, where it needs a paid GitHub plan; npm audit above still runs.
+  # Off until "Dependency graph" is switched on (repository Settings -> Code security), then set
+  # the repository variable DEPENDENCY_REVIEW to true (Settings -> Secrets and variables ->
+  # Actions -> Variables). Needs a paid plan on a private repository. npm audit above always runs.
   dependency-review:
     name: New dependencies review
-    if: github.event_name == 'pull_request' && !github.event.repository.private
-    continue-on-error: true
+    if: github.event_name == 'pull_request' && vars.DEPENDENCY_REVIEW == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
