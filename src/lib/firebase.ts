@@ -53,6 +53,7 @@ import {
 import { stripIdentityIfAnonymous, getCategoryForForm } from './idGenerator';
 import { EXCEL_TABLE_FOR_FORM, buildExcelRow } from '../config/excelMapping';
 import { logAudit, addAuditToBatch, previewAudit } from './audit';
+import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import { isJpegBase64 } from './evidence';
 import { APP_ENV, siteUrl } from '../config/env';
 
@@ -124,6 +125,13 @@ let auth: Auth | null = null;
 if (isFirebaseConfigured) {
   try {
     app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
+    // App Check (optional, free): proves requests come from this website, not from a script
+    // hammering the database. Switched on by VITE_RECAPTCHA_SITE_KEY; then enforce it for
+    // Firestore and Authentication in the Firebase console (docs/SECURITY.md).
+    const recaptchaKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY;
+    if (recaptchaKey && !usingEmulators) {
+      initializeAppCheck(app, { provider: new ReCaptchaV3Provider(recaptchaKey), isTokenAutoRefreshEnabled: true });
+    }
     db = getFirestore(app);
     auth = getAuth(app);
     // Keep the CMS session only for this browser tab/window: closing it signs the user out

@@ -23,7 +23,8 @@
     "deploy:live": "node scripts/deploy.mjs live",
     "backup": "node scripts/backup-firestore.mjs",
     "restore": "node scripts/restore-firestore.mjs",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-zn-qsa-rules \"vitest run --config vitest.rules.config.ts\""
+    "test:rules": "firebase emulators:exec --only firestore --project demo-zn-qsa-rules \"vitest run --config vitest.rules.config.ts\"",
+    "test:csp": "node tests/e2e/csp.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

@@ -139,7 +139,6 @@ ${legacy.length ? `<h2>5. Records kept on the case</h2><div class="note">${legac
   and cannot be edited or deleted by any user, including administrators (A.8.15). The person is the account signed in at the time.
   Actions taken before the audit trail was introduced are not listed in section 4; records kept on the case are shown in section 5.
 </footer>
-<script>window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 300); });</script>
 </body></html>`;
 }
 
@@ -149,7 +148,11 @@ export async function openCasePack(report: BaseReportData, role: string): Promis
   const html = buildCasePackHtml(report, history, currentActor()?.email || '', role);
   const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
   const win = window.open(url, '_blank');
-  if (!win) {
+  if (win) {
+    // The pack contains no script of its own (the site's Content Security Policy forbids inline
+    // scripts), so the CMS opens the print dialog for it once it has loaded.
+    win.addEventListener('load', () => setTimeout(() => win.print(), 300));
+  } else {
     // Pop-up blocked: download the file instead (open it and print to PDF)
     const a = document.createElement('a');
     a.href = url;

@@ -302,7 +302,10 @@ service cloud.firestore {
     }
 
     function validStatus() {
-      return request.resource.data.status in ['New', 'Under review', 'Action required', 'Closed'];
+      return request.resource.data.status in ['New', 'Under review', 'Action required', 'Closed']
+        // QSA notes: text, bounded size
+        && request.resource.data.get('notes', '') is string
+        && request.resource.data.get('notes', '').size() <= 20000;
     }
 
     // Audit trail (ISO 27001 A.8.15): every change to a case must write its audit entry in the
@@ -468,7 +471,12 @@ service cloud.firestore {
           && request.resource.data.actorRole == ''
           && request.resource.data.outcome == 'failure'
           && request.resource.data.targetType == 'session'
-          && request.resource.data.details.keys().size() <= 3)
+          // anyone can write these, so keep them small (no log flooding with large entries)
+          && request.resource.data.details.keys().hasOnly(['reason'])
+          && request.resource.data.details.get('reason', '') is string
+          && request.resource.data.details.get('reason', '').size() <= 300
+          && request.resource.data.summary.size() <= 300
+          && request.resource.data.targetId.size() <= 254)
       );
       // Need-to-know (A.5.15, A.8.3): Super Admins read everything; Managers only the history
       // of cases (for the case panel and case audit packs)
