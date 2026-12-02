@@ -70,6 +70,7 @@ export function sortAnnouncements(list: Announcement[]): Announcement[] {
 
 export type AnnouncementStatus = 'showing' | 'scheduled' | 'ended' | 'off';
 
+/** Whether an announcement is showing now, scheduled, ended or switched off. */
 export function announcementStatus(a: Announcement, now = new Date()): AnnouncementStatus {
   if (!a.active || !a.message.trim()) return 'off';
   if (a.showFrom && now < a.showFrom) return 'scheduled';
@@ -169,6 +170,7 @@ async function deleteAnnouncementImpl(id: string): Promise<void> {
   }
 }
 
+/** Creates or edits an announcement (Super Admins) and records it in the audit trail. */
 export async function saveAnnouncement(id: string | null, a: AnnouncementInput, byEmail: string): Promise<void> {
   await saveAnnouncementImpl(id, a, byEmail);
   await logAudit('announcement.saved', 'announcement', id || 'new', `${id ? 'Edited' : 'Created'} announcement (${a.level}): "${a.message.trim().slice(0, 80)}"`, {
@@ -179,6 +181,7 @@ export async function saveAnnouncement(id: string | null, a: AnnouncementInput, 
   });
 }
 
+/** Deletes an announcement (Super Admins) and records it in the audit trail. */
 export async function deleteAnnouncement(id: string): Promise<void> {
   await deleteAnnouncementImpl(id);
   await logAudit('announcement.deleted', 'announcement', id, 'Deleted an announcement');

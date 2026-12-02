@@ -1,3 +1,8 @@
+/**
+ * Announcements (e.g. planned maintenance): the banner shown at the top of every page while an
+ * announcement is active, and the Super Admin editor used to create, schedule, switch on/off and
+ * delete them.
+ */
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Megaphone,
@@ -252,6 +257,7 @@ const STATUS_CHIP: Record<AnnouncementStatus, { label: string; cls: string }> = 
   off: { label: 'Off', cls: 'bg-slate-100 text-slate-500' }
 };
 
+/** Super Admin editor for announcements (CMS Configuration page). */
 export const AnnouncementEditor: React.FC<{ currentEmail: string }> = ({ currentEmail }) => {
   const [list, setList] = useState<Announcement[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);

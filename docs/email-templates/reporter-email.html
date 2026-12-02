@@ -1,0 +1,50 @@
+<div style="margin:0;padding:24px 12px;background:#f1f5f2;font-family:Segoe UI,Arial,sans-serif;color:#1e2522;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #dfe7e1;">
+  <tr><td style="height:6px;line-height:6px;font-size:0;background:#1B8E44;">&nbsp;</td></tr>
+  <tr><td style="background:#0e3c20;padding:22px 28px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td style="vertical-align:middle;"><img src="@{outputs('Compose')?['siteUrl']}/zambia-airways-logo.png" alt="Zambia Airways" width="120" style="display:block;background:#ffffff;border-radius:8px;padding:6px;"></td>
+      <td style="vertical-align:middle;text-align:right;color:#ffffff;font-size:13px;font-weight:bold;letter-spacing:1px;">QUALITY &amp; SAFETY<br><span style="color:#F37C1C;">ASSURANCE</span></td>
+    </tr></table>
+  </td></tr>
+  <tr><td style="padding:30px 28px 8px 28px;">
+    <h1 style="margin:0 0 10px 0;font-size:22px;color:#0e3c20;">Thank you for your safety report</h1>
+    <p style="margin:0;font-size:15px;line-height:1.6;color:#3d4a42;">Your report has reached the Quality &amp; Safety Assurance (QSA) department. Every report helps keep our passengers, crew and colleagues safe.</p>
+  </td></tr>
+  <tr><td style="padding:18px 28px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6faf7;border:2px dashed #1B8E44;border-radius:12px;">
+      <tr><td style="padding:20px;text-align:center;">
+        <div style="font-size:12px;font-weight:bold;letter-spacing:2px;color:#5b6b61;">YOUR CASE NUMBER</div>
+        <div style="font-size:28px;font-weight:bold;color:#F37C1C;letter-spacing:2px;margin:6px 0;font-family:Consolas,Courier New,monospace;">@{outputs('Compose')?['reportId']}</div>
+        <div style="font-size:13px;color:#3d4a42;">@{outputs('Compose')?['formTitle']} &bull; @{outputs('Compose')?['reporting']} report &bull; @{convertFromUtc(outputs('Compose')?['submittedAt'],'South Africa Standard Time','dd MMM yyyy, HH:mm')}</div>
+      </td></tr>
+    </table>
+  </td></tr>
+  <tr><td style="padding:6px 28px 4px 28px;">
+    <h2 style="margin:0 0 8px 0;font-size:16px;color:#0e3c20;">What happens next</h2>
+    <table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px;line-height:1.6;color:#3d4a42;">
+      <tr><td style="vertical-align:top;padding:3px 10px 3px 0;color:#1B8E44;font-weight:bold;">1</td><td style="padding:3px 0;">QSA reviews your report and assesses the risk.</td></tr>
+      <tr><td style="vertical-align:top;padding:3px 10px 3px 0;color:#1B8E44;font-weight:bold;">2</td><td style="padding:3px 0;">Where needed, an investigation and corrective actions follow.</td></tr>
+      <tr><td style="vertical-align:top;padding:3px 10px 3px 0;color:#1B8E44;font-weight:bold;">3</td><td style="padding:3px 0;">You can ask QSA for an update on your case at any time.</td></tr>
+    </table>
+  </td></tr>
+  <tr><td style="padding:18px 28px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fff6ee;border-left:5px solid #F37C1C;border-radius:8px;">
+      <tr><td style="padding:16px 18px;">
+        <div style="font-size:15px;font-weight:bold;color:#9a4a0b;margin-bottom:6px;">Want an update on your case?</div>
+        <div style="font-size:14px;line-height:1.7;color:#3d4a42;">Contact the QSA department and quote your case number <strong>@{outputs('Compose')?['reportId']}</strong>:<br>
+        &#9742;&nbsp; <a href="tel:+260211431511" style="color:#0e3c20;font-weight:bold;text-decoration:none;">+260 211 431 511</a><br>
+        &#9993;&nbsp; <a href="mailto:qsa@zambiaairways.co.zm?subject=Update%20on%20safety%20report%20@{outputs('Compose')?['reportId']}" style="color:#0e3c20;font-weight:bold;">qsa@zambiaairways.co.zm</a></div>
+      </td></tr>
+    </table>
+  </td></tr>
+  <tr><td style="padding:4px 28px 24px 28px;">
+    <p style="margin:0;font-size:13px;line-height:1.6;color:#5b6b61;"><strong style="color:#0e3c20;">Our Just Culture commitment:</strong> we encourage open and honest reporting. All reports are treated fairly and confidentially, and nobody is penalised for reporting genuine safety concerns or honest mistakes.</p>
+  </td></tr>
+  <tr><td style="background:#0e3c20;padding:16px 28px;text-align:center;font-size:12px;line-height:1.6;color:#b9d3c1;">
+    Zambia Airways &bull; Quality &amp; Safety Assurance<br>
+    This is an automated message from a no-reply address. Please do not reply; contact QSA using the details above.
+  </td></tr>
+  <tr><td style="height:6px;line-height:6px;font-size:0;background:#F37C1C;">&nbsp;</td></tr>
+</table>
+</div>

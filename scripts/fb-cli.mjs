@@ -5,7 +5,9 @@ import { existsSync, readFileSync } from 'fs';
 import path from 'path';
 import readline from 'readline';
 
+/** Prints a green tick line. */
 export const ok = (m) => console.log(`\x1b[32m✔\x1b[0m ${m}`);
+/** Prints a step heading. */
 export const step = (m) => console.log(`\n\x1b[36m▶\x1b[0m ${m}`);
 export class SetupError extends Error {}
 // Throw instead of process.exit(): exiting while the readline handle is still closing
@@ -14,6 +16,7 @@ export function fail(message) {
   throw new SetupError(message);
 }
 
+/** Parses --name value / --flag command-line options into an object. */
 export function parseArgs(argv) {
   const args = {};
   for (let i = 0; i < argv.length; i++) {
@@ -30,6 +33,7 @@ export function parseArgs(argv) {
   return args;
 }
 
+/** Reads one KEY=value setting from .env.local (empty string if absent). */
 export function readEnvLocal(key) {
   const file = path.join(process.cwd(), '.env.local');
   if (!existsSync(file)) return '';
@@ -39,13 +43,16 @@ export function readEnvLocal(key) {
   return line ? line.slice(line.indexOf('=') + 1).trim().replace(/^["']|["']$/g, '') : '';
 }
 
+/** Asks a question in the terminal and returns the trimmed answer. */
 export function ask(question) {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
   return new Promise((resolve) => rl.question(question, (a) => { rl.close(); resolve(a.trim()); }));
 }
 
+/** Waits the given number of milliseconds. */
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** Loads the installed Firebase CLI (local or global) to reuse its Google sign-in and API client. */
 export function loadFirebaseTools() {
   const candidates = [];
   try {
@@ -67,6 +74,7 @@ export function loadFirebaseTools() {
   };
 }
 
+/** Best human-readable message from a Google API error. */
 export function apiError(e) {
   const ctx = e?.context?.body?.error;
   return ctx?.message || ctx?.status || e?.message || String(e);

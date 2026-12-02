@@ -6,6 +6,8 @@ coverage/
 *.log
 .env*
 !.env.example
+!.env.test.example
+!.env.live.example
 # Mode files hold no secrets, only which backend to use
 !.env.online
 !.env.emulator
@@ -15,3 +17,6 @@ coverage/
 firebase-debug.log
 firestore-debug.log
 ui-debug.log
+
+# Database backups contain reporters' personal data: never commit them
+backups/

@@ -1,3 +1,8 @@
+/**
+ * Excel mapping: which report field goes into which Excel column, per form. The website sends a
+ * ready-made row (column name -> value) and the table name to Power Automate, so one "Add a row"
+ * step serves every form.
+ */
 import { FormType } from '../types';
 
 export interface HeaderMapping {
@@ -96,6 +101,7 @@ export const EVIDENCE_TAIL_HEADERS: HeaderMapping[] = [
   { header: 'Evidence Folder', fieldKey: 'evidenceFolder' }
 ];
 
+/** Excel column list for a form: common columns, the form's own columns, then evidence columns. */
 export function getExcelHeadersForForm(form: FormType): HeaderMapping[] {
   let specific: HeaderMapping[] = [];
   switch (form) {

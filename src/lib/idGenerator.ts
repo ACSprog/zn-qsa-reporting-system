@@ -1,8 +1,13 @@
+/**
+ * Case numbers and small report helpers: generates case numbers such as HAZ-20261202-K7Q2M,
+ * blanks identity fields for anonymous reports, and picks the category shown in lists.
+ */
 import { FormType, ReportingType } from '../types';
 import { FORMS_META } from '../config/fields';
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+/** New case number: <prefix>-<YYYYMMDD>-<5 random characters>, e.g. HAZ-20261202-K7Q2M. */
 export function generateReportId(form: FormType, dateObj: Date = new Date()): string {
   const prefix = FORMS_META[form]?.prefix || 'SAF';
   
@@ -11,19 +16,12 @@ export function generateReportId(form: FormType, dateObj: Date = new Date()): st
   const dd = String(dateObj.getDate()).padStart(2, '0');
   const dateStr = `${yyyy}${mm}${dd}`;
 
-  let randomPart = '';
-  // Use crypto.getRandomValues for cryptographically sound random selection
+  // Cryptographically random part: 32 letters/digits (no 0/O/1/I to avoid misreading).
+  // 256 is a multiple of 32, so taking each byte modulo 32 has no bias.
   const randomBytes = new Uint8Array(5);
-  if (typeof window !== 'undefined' && window.crypto && window.crypto.getRandomValues) {
-    window.crypto.getRandomValues(randomBytes);
-    for (let i = 0; i < 5; i++) {
-      randomPart += ALPHABET[randomBytes[i] % ALPHABET.length];
-    }
-  } else {
-    for (let i = 0; i < 5; i++) {
-      randomPart += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
-    }
-  }
+  globalThis.crypto.getRandomValues(randomBytes);
+  let randomPart = '';
+  for (let i = 0; i < 5; i++) randomPart += ALPHABET[randomBytes[i] % ALPHABET.length];
 
   return `${prefix}-${dateStr}-${randomPart}`;
 }

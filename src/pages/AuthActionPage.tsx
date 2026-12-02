@@ -1,3 +1,7 @@
+/**
+ * Branded page for links in Firebase e-mails (sign-in link used for password resets): confirms the
+ * e-mail, asks for the authenticator code when 2FA is on, then lets the user set a new password.
+ */
 import React, { useEffect, useState } from 'react';
 import {
   verifyPasswordResetCode,
@@ -55,6 +59,7 @@ function linkError(e: any): string {
   return e?.message || 'Something went wrong with this link.';
 }
 
+/** E-mail link page (see file header). */
 export const AuthActionPage: React.FC<Props> = ({ onGoToCms, onGoHome }) => {
   const params = new URLSearchParams(window.location.search);
   const mode = params.get('mode') || '';

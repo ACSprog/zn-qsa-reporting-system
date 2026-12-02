@@ -1,3 +1,7 @@
+/**
+ * "SharePoint & Excel Sync" page: choose cases (filters, tick boxes) and send them to Excel through
+ * Power Automate one after another, with a progress bar and a stop button. Officers and above.
+ */
 import React, { useMemo, useRef, useState } from 'react';
 import { FileSpreadsheet, RefreshCw, Loader2, Square, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { BaseReportData, CmsRole, FormType } from '../types';

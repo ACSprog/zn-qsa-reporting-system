@@ -7,11 +7,14 @@
  */
 import { FormType, ReportingType } from '../types';
 import { FORMS_META } from '../config/fields';
+import { APP_ENV, siteUrl } from '../config/env';
 
+/** True when the Power Automate flow that e-mails case numbers is set up. */
 export function isReceiptEmailConfigured(): boolean {
   return Boolean(import.meta.env.VITE_FLOW_URL_RECEIPTS);
 }
 
+/** Basic e-mail address check (format and length). */
 export function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim()) && email.trim().length <= 254;
 }
@@ -27,7 +30,9 @@ export function sendCaseReceipt(email: string, reportId: string, form: FormType,
     reportId,
     formTitle: FORMS_META[form]?.title || form,
     reporting: reporting === 'Named' ? 'Open' : reporting,
-    submittedAt: new Date().toISOString()
+    submittedAt: new Date().toISOString(),
+    siteUrl: siteUrl(),
+    environment: APP_ENV
   };
   fetch(flowUrl, {
     method: 'POST',

@@ -36,6 +36,7 @@ import {
 import { getFirebaseHandles, usingEmulators, tempPasswordFingerprint, sendPasswordLinkEmail, currentActor } from './firebase';
 import { CmsRole, PendingAdminAction } from '../types';
 import { logAudit } from './audit';
+import { APP_ENV, siteUrl } from '../config/env';
 
 export const ROLE_INFO: Record<CmsRole, { label: string; description: string }> = {
   viewer: { label: 'Viewer', description: 'Can view reports only.' },
@@ -193,7 +194,8 @@ function sendWelcomeEmailViaFlow(payload: {
     roleLabel: ROLE_INFO[payload.role].label,
     roleDescription: ROLE_INFO[payload.role].description,
     tempPassword: payload.tempPassword,
-    loginUrl: `${window.location.origin}/admin`,
+    loginUrl: `${siteUrl()}/admin`,
+    environment: APP_ENV,
     invitedBy: payload.invitedBy
   };
   fetch(flowUrl, {
@@ -205,6 +207,7 @@ function sendWelcomeEmailViaFlow(payload: {
   return true;
 }
 
+/** True when the Power Automate flow for welcome e-mails is set up. */
 export function isWelcomeFlowConfigured(): boolean {
   return Boolean(import.meta.env.VITE_FLOW_URL_ACCOUNTS);
 }
@@ -596,6 +599,7 @@ export function needsConfirmation(target: CmsAccount): boolean {
   return target.role === 'superadmin';
 }
 
+/** Plain-language description of a two-person-rule request, e.g. "remove your access". */
 export function describePendingAction(pa: PendingAdminAction, whose: 'your' | 'their' = 'their'): string {
   if (pa.type === 'remove') return `remove ${whose} Super Admin account`;
   if (pa.type === 'block') return `block ${whose} account`;
@@ -696,6 +700,7 @@ async function audited<T>(
 const who = (a: { email?: string; uid: string }) => a.email || a.uid;
 const roleLabel = (r?: CmsRole) => (r ? ROLE_INFO[r]?.label || r : '');
 
+/** Adds a CMS user (new login with a temporary password, or an existing login) and e-mails them. */
 export function addCmsAccount(input: AddAccountInput, invitedByEmail: string): Promise<AddAccountResult> {
   const email = input.email.trim().toLowerCase();
   return audited('account.added', email, `Added ${email} as ${roleLabel(input.role)}`, { after_role: roleLabel(input.role), newLogin: !input.existingUid }, () =>
@@ -703,6 +708,7 @@ export function addCmsAccount(input: AddAccountInput, invitedByEmail: string): P
   );
 }
 
+/** Changes a user's level (Viewer, Officer, Manager, Super Admin). */
 export function setAccountRole(account: CmsAccount, role: CmsRole): Promise<void> {
   return audited(
     'account.role-changed',
@@ -713,24 +719,28 @@ export function setAccountRole(account: CmsAccount, role: CmsRole): Promise<void
   );
 }
 
+/** Blocks or unblocks a user's access. */
 export function setAccountBlocked(account: CmsAccount, blocked: boolean): Promise<void> {
   return audited(blocked ? 'account.blocked' : 'account.unblocked', who(account), `${blocked ? 'Blocked' : 'Unblocked'} ${who(account)}`, {}, () =>
     setAccountBlockedImpl(account, blocked)
   );
 }
 
+/** Super Admin: requires (on) or exempts (off) one user from authenticator-app 2FA. */
 export function setAccountTwoFactor(account: CmsAccount, mode: 'on' | 'off'): Promise<void> {
   return audited(mode === 'on' ? 'account.2fa-on' : 'account.2fa-off', who(account), `${mode === 'on' ? 'Started' : 'Stopped'} 2FA for ${who(account)}`, {}, () =>
     setAccountTwoFactorImpl(account, mode)
   );
 }
 
+/** Removes a user's CMS access (their login is deleted if it was created by the CMS). */
 export function removeCmsAccount(account: CmsAccount): Promise<void> {
   return audited('account.removed', who(account), `Removed CMS access for ${who(account)} (${roleLabel(account.role)})`, { before_role: roleLabel(account.role) }, () =>
     removeCmsAccountImpl(account)
   );
 }
 
+/** Sends a password reset mail; also unlocks an account locked after 5 wrong passwords. Returns true if it was locked. */
 export async function sendAccountPasswordReset(email: string): Promise<boolean> {
   const target = email.trim().toLowerCase();
   const wasLocked = await audited('account.password-reset-sent', target, `Sent a password reset mail to ${target}`, {}, () =>
@@ -740,21 +750,25 @@ export async function sendAccountPasswordReset(email: string): Promise<boolean> 
   return wasLocked;
 }
 
+/** The signed-in user changes their own password (needs the current one). */
 export function changeOwnPassword(currentPassword: string, newPassword: string): Promise<void> {
   return audited('session.password-changed', currentActor()?.email || 'self', 'Changed own password', {}, () => changeOwnPasswordImpl(currentPassword, newPassword));
 }
 
+/** Sets a new password after signing in with the e-mailed reset link. */
 export async function setOwnPasswordAfterEmailLink(newPassword: string): Promise<void> {
   await setOwnPasswordAfterEmailLinkImpl(newPassword);
   await logAudit('session.password-changed', 'session', currentActor()?.email || 'self', 'Set a new password from the e-mailed link');
 }
 
+/** Switches 2FA on for everyone (from the CMS it can only be switched on). */
 export function setRequire2fa(value: boolean, byEmail: string): Promise<void> {
   return audited('settings.require-2fa', 'settings/security', value ? 'Switched 2FA on for everyone' : 'Switched 2FA off for everyone', { after_require2fa: value ? 'On' : 'Off' }, () =>
     setRequire2faImpl(value, byEmail)
   );
 }
 
+/** Two-person rule: asks another Super Admin to confirm their removal, blocking or level change. */
 export function requestSuperAdminAction(
   target: CmsAccount,
   type: PendingAdminAction['type'],
@@ -767,12 +781,14 @@ export function requestSuperAdminAction(
   );
 }
 
+/** Withdraws a two-person-rule request you made. */
 export function cancelSuperAdminAction(target: CmsAccount): Promise<void> {
   return audited('account.request-answered', who(target), `Withdrew the confirmation request for ${who(target)}`, { answer: 'Withdrawn' }, () =>
     cancelSuperAdminActionImpl(target)
   );
 }
 
+/** Approves or declines a two-person-rule request about your own account. */
 export async function answerMyPendingAction(pa: PendingAdminAction, approve: boolean): Promise<void> {
   const what = describePendingAction(pa, 'your');
   const requester = pa.requestedByEmail || '';

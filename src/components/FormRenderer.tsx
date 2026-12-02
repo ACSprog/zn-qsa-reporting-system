@@ -1,3 +1,8 @@
+/**
+ * The reporting form itself: draws the questions for the chosen form (config/fields.ts), the
+ * reporting mode (Open / Confidential / Anonymous), evidence and the optional "e-mail me my case
+ * number", validates the answers and submits the report.
+ */
 import React, { useState, useId } from 'react';
 import {
   AlertCircle,
@@ -38,6 +43,7 @@ interface FormRendererProps {
   onCancel: () => void;
 }
 
+/** Reporting form (see file header). */
 export const FormRenderer: React.FC<FormRendererProps> = ({
   form,
   onSuccess,

@@ -1,7 +1,11 @@
+/**
+ * Public site footer: QSA contacts (phone, e-mail) and copyright.
+ */
 import React from 'react';
 import { ShieldCheck, HeartHandshake, FileCheck, PhoneCall, Mail } from 'lucide-react';
 import { ZambiaAirwaysLogo } from './ZambiaAirwaysLogo';
 
+/** Public site footer. */
 export const Footer: React.FC = () => {
   return (
     <footer className="bg-[#092a16] text-slate-300 border-t border-[#1b8e44]/40 mt-16 text-sm relative overflow-hidden">

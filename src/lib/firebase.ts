@@ -1,3 +1,18 @@
+/**
+ * Firebase data layer: the single place where the website talks to Firebase.
+ *
+ * - Connects to Firebase (or the local emulators), or falls back to a browser-only preview mode
+ *   when no Firebase settings are present (development and automated tests).
+ * - Public form: submitSafetyReport() saves the report, the reporter's identity (Open /
+ *   Confidential only, in a separate collection) and the evidence pictures in ONE atomic batch.
+ * - Power Automate: dispatchPowerAutomateFlow() sends the case to the e-mail / Excel flow.
+ * - CMS: sign-in (password, 2FA, lockout after 5 wrong passwords), role checks, live report
+ *   lists, case updates (always together with their audit-trail entry), moves, archive
+ *   requests and permanent deletion.
+ *
+ * Security model: the browser is not trusted. firestore.rules enforces who may read and change
+ * what; the checks here only give users clear messages before the rules refuse something.
+ */
 import { initializeApp, getApps, FirebaseApp } from 'firebase/app';
 import {
   getFirestore,
@@ -53,6 +68,9 @@ import {
 import { stripIdentityIfAnonymous, getCategoryForForm } from './idGenerator';
 import { EXCEL_TABLE_FOR_FORM, buildExcelRow } from '../config/excelMapping';
 import { logAudit, addAuditToBatch, previewAudit } from './audit';
+import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
+import { isJpegBase64 } from './evidence';
+import { APP_ENV, siteUrl } from '../config/env';
 
 /**
  * Local development against the Firebase Emulator Suite (npm run emulators).
@@ -122,6 +140,13 @@ let auth: Auth | null = null;
 if (isFirebaseConfigured) {
   try {
     app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
+    // App Check (optional, free): proves requests come from this website, not from a script
+    // hammering the database. Switched on by VITE_RECAPTCHA_SITE_KEY; then enforce it for
+    // Firestore and Authentication in the Firebase console (docs/SECURITY.md).
+    const recaptchaKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY;
+    if (recaptchaKey && !usingEmulators) {
+      initializeAppCheck(app, { provider: new ReCaptchaV3Provider(recaptchaKey), isTokenAutoRefreshEnabled: true });
+    }
     db = getFirestore(app);
     auth = getAuth(app);
     // Keep the CMS session only for this browser tab/window: closing it signs the user out
@@ -285,6 +310,11 @@ export async function submitSafetyReport(
     dateReported: new Date().toISOString().split('T')[0]
   };
 
+  // Malware protection: only clean JPEG pictures may be stored (the rules check this too)
+  if (evidenceFiles.some((f) => f.contentType !== 'image/jpeg' || !isJpegBase64(f.base64))) {
+    return { success: false, reportId, error: 'An attachment is not a valid picture. Please remove it and attach it again.' };
+  }
+
   // Strip the four identity fields from report document
   delete reportDocData.name;
   delete reportDocData.department;
@@ -428,6 +458,9 @@ export function dispatchPowerAutomateFlow(
   // Ready-made Excel row (column header -> value) so one "Add a row" step serves every form
   const excelPayload = {
     ...payload,
+    // Lets the e-mail templates link back to the right site (test or live)
+    siteUrl: siteUrl(),
+    environment: APP_ENV,
     excelTable: EXCEL_TABLE_FOR_FORM[form],
     excelRow: buildExcelRow(form, payload)
   };
@@ -658,6 +691,7 @@ export async function updateReportMetadata(
   }
 }
 
+/** Reporter's name and contact details for an Open / Confidential case (Managers only; the rules refuse others). */
 export async function fetchReporterIdentity(reportId: string): Promise<ReporterIdentity | null> {
   if (db) {
     try {
@@ -746,6 +780,7 @@ function previewRoleFor(email?: string | null): CmsRole {
   return 'superadmin';
 }
 
+/** Checks whether the signed-in user may use the CMS: level, blocked, locked, 2FA needs, first-login password. */
 export async function verifyUserRoles(user: User | { uid: string; email?: string | null }): Promise<UserRoles> {
   const none: UserRoles = { isAdmin: false, isQsaAdmin: false, role: null, mustChangePassword: false, blocked: false, require2fa: false };
   if (!user) return none;
@@ -1151,6 +1186,7 @@ export async function completeMfaSignIn(
   }
 }
 
+/** Sends a password reset e-mail (branded e-mail link first, Firebase's standard reset as fallback). */
 export async function sendResetPasswordEmail(
   email: string
 ): Promise<{ success: boolean; error?: string }> {
@@ -1174,6 +1210,7 @@ export async function sendResetPasswordEmail(
   }
 }
 
+/** Signs the user out of the CMS. */
 export async function signOutUser(): Promise<void> {
   if (auth) {
     await fbSignOut(auth);
@@ -1183,6 +1220,7 @@ export async function signOutUser(): Promise<void> {
   }
 }
 
+/** Calls back whenever the signed-in user changes; returns the unsubscribe function. */
 export function subscribeToAuthState(callback: (user: User | null) => void): () => void {
   if (auth) {
     return onAuthStateChanged(auth, callback);

@@ -1,3 +1,9 @@
+/**
+ * Form definitions: every question on the Hazard, Accident / Incident and Safety Concern forms
+ * (label, type, options, required, hints, visibility rules), plus the form titles, case-number
+ * prefixes (HAZ, IA, SC) and home-page descriptions. Older forms (Incident, Accident) and retired
+ * questions are kept so existing cases still display correctly.
+ */
 import { FieldDefinition, FormType } from '../types';
 import {
   HAZARD_GROUPS,
@@ -665,6 +671,7 @@ export function isFieldVisible(field: FieldDefinition, data: Record<string, any>
   return !field.showWhen || data[field.showWhen.field] === field.showWhen.equals;
 }
 
+/** All questions of a form in display order (common sections plus the form's own questions). */
 export function getFormFields(form: FormType): FieldDefinition[] {
   let specificFields: FieldDefinition[] = [];
   switch (form) {

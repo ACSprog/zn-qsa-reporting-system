@@ -20,6 +20,19 @@ In the flow, in the branch that handles **reports** (not `type = case-receipt`),
 
 ---
 
+### E-mail templates and test / live
+
+Ready-made HTML bodies are in [`email-templates/`](email-templates/): `reporter-email.html`
+(case-number receipt) and `qsa-alert-email.html` (QSA alert). Paste each into the e-mail step's
+body (code view). Every message from the website now includes:
+
+- `siteUrl`: the address of the site that sent it (test site or https://qsareport.zambia-airways.com);
+  the templates use it for the logo and the CMS link, so the same template works for TEST and LIVE;
+- `environment`: `test` or `live`, if you want a condition such as adding "[TEST]" to the subject.
+
+TEST and LIVE must use **separate** flows and tokens (the deploy script refuses LIVE settings that
+reuse TEST values). Evidence arrives as JPEG pictures only (PDFs are converted on upload).
+
 ## 1. Overview & Architecture
 
 When a safety report is submitted from the web application:

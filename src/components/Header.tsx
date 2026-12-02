@@ -1,3 +1,6 @@
+/**
+ * Public site header: logo, "Quality & Safety Assurance" title and the report-type navigation.
+ */
 import React from 'react';
 import { Shield, AlertTriangle, AlertCircle, HelpCircle, Home } from 'lucide-react';
 import { FormType } from '../types';
