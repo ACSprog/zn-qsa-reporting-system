@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import * as XLSX from 'xlsx';
+import { downloadXlsx, objectsToRows } from '../lib/spreadsheet';
 import { ScrollText, Download, Loader2, Search, FileDown, ShieldCheck, AlertTriangle, RefreshCw } from 'lucide-react';
 import { BaseReportData } from '../types';
 import {
@@ -159,15 +159,11 @@ export default function AuditLogPanel({ reports }: Props) {
       ['Reporter identities', 'Never included in the log content (ICAO Annex 19). The log records who viewed an identity, not the identity itself.'],
       ['Entry ID', 'The system’s unique reference for each entry, for follow-up questions.']
     ];
-    const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.json_to_sheet(rows);
-    ws['!cols'] = [{ wch: 5 }, { wch: 22 }, { wch: 22 }, { wch: 30 }, { wch: 12 }, { wch: 34 }, { wch: 9 }, { wch: 18 }, { wch: 22 }, { wch: 50 }, { wch: 30 }, { wch: 30 }, { wch: 30 }, { wch: 20 }, { wch: 22 }];
-    XLSX.utils.book_append_sheet(wb, ws, 'Audit log');
-    const wsAbout = XLSX.utils.aoa_to_sheet(about);
-    wsAbout['!cols'] = [{ wch: 34 }, { wch: 110 }];
-    XLSX.utils.book_append_sheet(wb, wsAbout, 'About this extract');
     const filename = `ZN_QSA_Audit_Log_${from}_to_${to}.xlsx`;
-    XLSX.writeFile(wb, filename);
+    await downloadXlsx(filename, [
+      { name: 'Audit log', rows: objectsToRows(rows), widths: [5, 22, 22, 30, 12, 34, 9, 18, 22, 50, 30, 30, 30, 20, 22] },
+      { name: 'About this extract', rows: about as (string | number)[][], widths: [34, 110], boldFirstRow: false }
+    ]);
     await logAudit('export.audit-log', 'audit', filename, `Exported ${rows.length} audit entries (${filterText})`, { entries: rows.length, selection: filterText });
   };
 

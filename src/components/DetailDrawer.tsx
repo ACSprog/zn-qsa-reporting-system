@@ -173,6 +173,17 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reportKey, isQsaAdmin]);
 
+  // Esc closes the case panel (unless an enlarged picture is open, which Esc closes first)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (previewImage) setPreviewImage(null);
+      else onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [previewImage, onClose]);
+
   if (!report) return null;
 
   const meta = FORMS_META[report.form];
@@ -420,6 +431,8 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
 
           <button
             onClick={onClose}
+            aria-label="Close case"
+            title="Close (Esc)"
             className="p-2 text-emerald-200 hover:text-white rounded-lg hover:bg-[#14522a] transition-colors"
           >
             <X className="w-5 h-5" />
@@ -816,6 +829,11 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
                             {file.name}
                           </p>
                           <p className="text-[10px] text-slate-500">{sizeKb} KB</p>
+                          {isPdf && (
+                            <p className="text-[10px] font-semibold text-amber-700" title="Uploaded before attachments were converted to pictures">
+                              Older PDF upload: open only with Defender on and an up-to-date PDF reader
+                            </p>
+                          )}
                         </div>
                       </div>
 

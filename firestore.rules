@@ -370,12 +370,21 @@ service cloud.firestore {
 
       // Evidence subcollection (1 to 5 files per report)
       match /evidence/{n} {
+        // Only in the same save as a NEW report that declares at least n files, so nobody can
+        // add pictures to someone else's case later (2 lookups).
         allow create: if isActiveReportForm(form)
           && n in ['1', '2', '3', '4', '5']
+          && !exists(/databases/$(database)/documents/$(form)/$(reportId))
+          && getAfter(/databases/$(database)/documents/$(form)/$(reportId)).data.evidenceCount >= int(n)
           && request.resource.data.keys().hasOnly(['name', 'contentType', 'size', 'data', 'order', 'createdAt'])
-          && request.resource.data.contentType in ['image/jpeg', 'application/pdf']
+          // Malware protection (A.8.7): only clean JPEG pictures are accepted. The website converts
+          // photos and PDF pages to JPEG; the data must start with the JPEG signature (FF D8 FF,
+          // "/9j/" in base64) and contain only base64 characters, so a disguised file is refused
+          // even if someone sends it around the website.
+          && request.resource.data.contentType == 'image/jpeg'
           && request.resource.data.data is string
           && request.resource.data.data.size() < 850000
+          && request.resource.data.data.matches('/9j/[A-Za-z0-9+/]*={0,2}')
           && request.resource.data.createdAt == request.time;
         allow read: if isAdmin();
         allow update: if false;
@@ -383,9 +392,22 @@ service cloud.firestore {
       }
     }
 
+    // Case numbers start with the form's prefix: HAZ- hazard, IA- occurrence, SC- concern
+    function formOfCase(reportId) {
+      return reportId.matches('HAZ-.*') ? 'hazard'
+        : reportId.matches('IA-.*') ? 'occurrence'
+        : reportId.matches('SC-.*') ? 'concern'
+        : 'none';
+    }
+
     // Reporter identities collection (isolated from report documents)
     match /identities/{reportId} {
-      allow create: if !exists(/databases/$(database)/documents/identities/$(reportId))
+      // Only in the same save as the NEW report it belongs to, with the same reporting mode, so a
+      // name can never be attached to an anonymous or existing case afterwards (2-3 lookups).
+      allow create: if formOfCase(reportId) != 'none'
+        && !exists(/databases/$(database)/documents/$(formOfCase(reportId))/$(reportId))
+        && getAfter(/databases/$(database)/documents/$(formOfCase(reportId))/$(reportId)).data.reporting == request.resource.data.reporting
+        && !exists(/databases/$(database)/documents/identities/$(reportId))
         && request.resource.data.keys().hasOnly(['name', 'department', 'position', 'contact', 'email', 'createdAt', 'reporting', 'reportId'])
         && request.resource.data.reporting in ['Named', 'Confidential']
         && request.resource.data.reportId == reportId

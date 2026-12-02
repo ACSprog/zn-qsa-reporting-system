@@ -1,5 +1,4 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
-import * as XLSX from 'xlsx';
 import {
   Lock,
   LogOut,
@@ -37,6 +36,8 @@ import { confirmAndDeleteCase, confirmAndBulkDelete } from '../lib/caseDeletion'
 import ExcelSyncPanel from '../components/ExcelSyncPanel';
 import AuditLogPanel from '../components/AuditLogPanel';
 import { logAudit, setAuditRole } from '../lib/audit';
+import { downloadCsv, downloadXlsx, objectsToRows } from '../lib/spreadsheet';
+import { AUTHENTICATOR_ISSUER } from '../config/env';
 import {
   BaseReportData,
   CmsRole,
@@ -86,7 +87,7 @@ import { AnnouncementEditor } from '../components/AnnouncementBanner';
 import { takeLoginNotice, setLoginNotice } from '../components/PasswordUI';
 import { ZambiaAirwaysLogo } from '../components/ZambiaAirwaysLogo';
 
-const ISSUER_LABEL = 'Zambia Airways QSA';
+const ISSUER_LABEL = AUTHENTICATOR_ISSUER;
 
 type CmsTab = 'inbox' | 'analytics' | 'sync' | 'audit' | 'accounts' | 'settings';
 
@@ -615,17 +616,14 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
       })
     );
 
-    const worksheet = XLSX.utils.json_to_sheet(exportRows);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Safety Reports');
-
+    const rows = objectsToRows(exportRows);
     const dateStr = new Date().toISOString().split('T')[0];
     const filename = `Zambia_Airways_Safety_Reports_${dateStr}.${format}`;
 
     if (format === 'xlsx') {
-      XLSX.writeFile(workbook, filename);
+      await downloadXlsx(filename, [{ name: 'Safety Reports', rows, widths: rows[0].map((h) => Math.max(12, String(h).length + 2)) }]);
     } else {
-      XLSX.writeFile(workbook, filename, { bookType: 'csv' });
+      downloadCsv(filename, rows);
     }
     const withIdentity = isQsaAdmin && filteredReports.some((r) => r.reporting !== 'Anonymous');
     logAudit('export.reports', 'export', filename, `Exported ${filteredReports.length} case(s) to ${format.toUpperCase()}${withIdentity ? ' including reporter identities' : ''}`, {

@@ -1,5 +1,7 @@
 {
   "projects": {
-    "default": "zn-qsa-reporting-system"
+    "default": "zn-qsa-reporting-system-test",
+    "test": "zn-qsa-reporting-system-test",
+    "live": "REPLACE_WITH_LIVE_PROJECT_ID"
   }
 }

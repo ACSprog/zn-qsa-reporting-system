@@ -36,6 +36,7 @@ import {
 import { getFirebaseHandles, usingEmulators, tempPasswordFingerprint, sendPasswordLinkEmail, currentActor } from './firebase';
 import { CmsRole, PendingAdminAction } from '../types';
 import { logAudit } from './audit';
+import { APP_ENV, siteUrl } from '../config/env';
 
 export const ROLE_INFO: Record<CmsRole, { label: string; description: string }> = {
   viewer: { label: 'Viewer', description: 'Can view reports only.' },
@@ -193,7 +194,8 @@ function sendWelcomeEmailViaFlow(payload: {
     roleLabel: ROLE_INFO[payload.role].label,
     roleDescription: ROLE_INFO[payload.role].description,
     tempPassword: payload.tempPassword,
-    loginUrl: `${window.location.origin}/admin`,
+    loginUrl: `${siteUrl()}/admin`,
+    environment: APP_ENV,
     invitedBy: payload.invitedBy
   };
   fetch(flowUrl, {

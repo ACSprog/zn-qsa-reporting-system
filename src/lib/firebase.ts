@@ -53,6 +53,8 @@ import {
 import { stripIdentityIfAnonymous, getCategoryForForm } from './idGenerator';
 import { EXCEL_TABLE_FOR_FORM, buildExcelRow } from '../config/excelMapping';
 import { logAudit, addAuditToBatch, previewAudit } from './audit';
+import { isJpegBase64 } from './evidence';
+import { APP_ENV, siteUrl } from '../config/env';
 
 /**
  * Local development against the Firebase Emulator Suite (npm run emulators).
@@ -285,6 +287,11 @@ export async function submitSafetyReport(
     dateReported: new Date().toISOString().split('T')[0]
   };
 
+  // Malware protection: only clean JPEG pictures may be stored (the rules check this too)
+  if (evidenceFiles.some((f) => f.contentType !== 'image/jpeg' || !isJpegBase64(f.base64))) {
+    return { success: false, reportId, error: 'An attachment is not a valid picture. Please remove it and attach it again.' };
+  }
+
   // Strip the four identity fields from report document
   delete reportDocData.name;
   delete reportDocData.department;
@@ -428,6 +435,9 @@ export function dispatchPowerAutomateFlow(
   // Ready-made Excel row (column header -> value) so one "Add a row" step serves every form
   const excelPayload = {
     ...payload,
+    // Lets the e-mail templates link back to the right site (test or live)
+    siteUrl: siteUrl(),
+    environment: APP_ENV,
     excelTable: EXCEL_TABLE_FOR_FORM[form],
     excelRow: buildExcelRow(form, payload)
   };

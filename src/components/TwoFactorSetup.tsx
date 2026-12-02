@@ -10,8 +10,9 @@ import {
 import { ShieldCheck, Loader2, Mail, AlertTriangle, CheckCircle2, Smartphone, LogOut, Copy } from 'lucide-react';
 import { getFirebaseHandles, withCmsContinueLink } from '../lib/firebase';
 import { ZambiaAirwaysLogo } from './ZambiaAirwaysLogo';
+import { AUTHENTICATOR_ISSUER } from '../config/env';
 
-const ISSUER = 'Zambia Airways QSA';
+const ISSUER = AUTHENTICATOR_ISSUER;
 
 function friendly(e: any): string {
   const code: string = e?.code || '';

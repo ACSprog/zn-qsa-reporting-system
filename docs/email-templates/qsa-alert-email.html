@@ -1,0 +1,43 @@
+<div style="margin:0;padding:24px 12px;background:#f1f5f2;font-family:Segoe UI,Arial,sans-serif;color:#1e2522;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;margin:0 auto;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #dfe7e1;">
+  <tr><td style="height:6px;line-height:6px;font-size:0;background:#1B8E44;">&nbsp;</td></tr>
+  <tr><td style="background:#0e3c20;padding:20px 28px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td style="vertical-align:middle;"><img src="@{outputs('Compose')?['siteUrl']}/zambia-airways-logo.png" alt="Zambia Airways" width="110" style="display:block;background:#ffffff;border-radius:8px;padding:6px;"></td>
+      <td style="vertical-align:middle;text-align:right;color:#ffffff;font-size:12px;font-weight:bold;letter-spacing:1px;">QSA SAFETY<br><span style="color:#F37C1C;">REPORT ALERT</span></td>
+    </tr></table>
+  </td></tr>
+  @{if(or(equals(outputs('Compose')?['urgent'],'Yes'),equals(outputs('Compose')?['exposedToRisk'],'Yes')),'<tr><td style="background:#DE2010;color:#ffffff;padding:12px 28px;font-size:15px;font-weight:bold;letter-spacing:1px;">&#9888; URGENT: the reporter says this needs urgent attention or someone is exposed to immediate risk</td></tr>','')}
+  <tr><td style="padding:26px 28px 6px 28px;">
+    <div style="font-size:12px;font-weight:bold;letter-spacing:2px;color:#5b6b61;">NEW @{toUpper(if(equals(outputs('Compose')?['form'],'hazard'),'Hazard Report',if(equals(outputs('Compose')?['form'],'concern'),'Safety Concern Report','Accident / Incident Report')))}</div>
+    <div style="font-size:26px;font-weight:bold;color:#F37C1C;letter-spacing:1px;margin-top:4px;font-family:Consolas,Courier New,monospace;">@{outputs('Compose')?['reportId']}</div>
+  </td></tr>
+  <tr><td style="padding:12px 28px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;border-collapse:collapse;">
+      <tr><td style="padding:8px 10px;background:#f6faf7;color:#5b6b61;width:42%;border-bottom:1px solid #e6ede8;">Category</td><td style="padding:8px 10px;border-bottom:1px solid #e6ede8;font-weight:bold;">@{coalesce(outputs('Compose')?['category'],'-')}</td></tr>
+      <tr><td style="padding:8px 10px;background:#f6faf7;color:#5b6b61;border-bottom:1px solid #e6ede8;">Date reported</td><td style="padding:8px 10px;border-bottom:1px solid #e6ede8;">@{outputs('Compose')?['dateReported']}</td></tr>
+      <tr><td style="padding:8px 10px;background:#f6faf7;color:#5b6b61;border-bottom:1px solid #e6ede8;">Event date / time</td><td style="padding:8px 10px;border-bottom:1px solid #e6ede8;">@{outputs('Compose')?['eventDate']} @{outputs('Compose')?['eventTime']}</td></tr>
+      <tr><td style="padding:8px 10px;background:#f6faf7;color:#5b6b61;border-bottom:1px solid #e6ede8;">Location / station</td><td style="padding:8px 10px;border-bottom:1px solid #e6ede8;">@{outputs('Compose')?['location']}</td></tr>
+      <tr><td style="padding:8px 10px;background:#f6faf7;color:#5b6b61;border-bottom:1px solid #e6ede8;">Urgent attention needed</td><td style="padding:8px 10px;border-bottom:1px solid #e6ede8;font-weight:bold;">@{outputs('Compose')?['urgent']}</td></tr>
+      <tr><td style="padding:8px 10px;background:#f6faf7;color:#5b6b61;border-bottom:1px solid #e6ede8;">Anyone exposed to immediate risk</td><td style="padding:8px 10px;border-bottom:1px solid #e6ede8;font-weight:bold;">@{outputs('Compose')?['exposedToRisk']}</td></tr>
+      <tr><td style="padding:8px 10px;background:#f6faf7;color:#5b6b61;border-bottom:1px solid #e6ede8;">Evidence files</td><td style="padding:8px 10px;border-bottom:1px solid #e6ede8;">@{string(outputs('Compose')?['evidenceCount'])}</td></tr>
+      <tr><td style="padding:8px 10px;background:#f6faf7;color:#5b6b61;">Reporting type</td><td style="padding:8px 10px;">@{outputs('Compose')?['reporting']}</td></tr>
+    </table>
+  </td></tr>
+  <tr><td style="padding:8px 28px;">
+    <div style="font-size:13px;font-weight:bold;color:#0e3c20;margin-bottom:6px;">SUMMARY FROM THE REPORTER</div>
+    <div style="background:#f6faf7;border-left:5px solid #1B8E44;border-radius:6px;padding:12px 14px;font-size:14px;line-height:1.6;color:#1e2522;">@{coalesce(outputs('Compose')?['whatIsHazard'],outputs('Compose')?['whatHappened'],outputs('Compose')?['whatIsConcern'],'-')}</div>
+  </td></tr>
+  <tr><td style="padding:12px 28px;">
+    <div style="font-size:13px;font-weight:bold;color:#0e3c20;margin-bottom:6px;">REPORTER</div>
+    <div style="font-size:14px;line-height:1.6;color:#3d4a42;">@{if(equals(outputs('Compose')?['reporting'],'Open'),concat(outputs('Compose')?['name'],' &bull; ',coalesce(outputs('Compose')?['department'],''),' &bull; ',coalesce(outputs('Compose')?['contact'],'')),concat(outputs('Compose')?['reporting'],' report: reporter details are kept in the CMS only.'))}</div>
+  </td></tr>
+  <tr><td style="padding:16px 28px 26px 28px;text-align:center;">
+    <a href="@{outputs('Compose')?['siteUrl']}/admin" style="display:inline-block;background:#1B8E44;color:#ffffff;font-size:15px;font-weight:bold;text-decoration:none;padding:13px 28px;border-radius:10px;">Open the case in the QSA CMS &rarr;</a>
+  </td></tr>
+  <tr><td style="background:#0e3c20;padding:14px 28px;text-align:center;font-size:12px;line-height:1.6;color:#b9d3c1;">
+    Zambia Airways QSA Safety Reporting System &bull; +260 211 431 511 &bull; qsa@zambiaairways.co.zm<br>Automated alert. Do not forward outside QSA: it may contain confidential safety information.
+  </td></tr>
+  <tr><td style="height:6px;line-height:6px;font-size:0;background:#F37C1C;">&nbsp;</td></tr>
+</table>
+</div>

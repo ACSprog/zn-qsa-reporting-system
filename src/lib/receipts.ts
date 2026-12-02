@@ -7,6 +7,7 @@
  */
 import { FormType, ReportingType } from '../types';
 import { FORMS_META } from '../config/fields';
+import { APP_ENV, siteUrl } from '../config/env';
 
 export function isReceiptEmailConfigured(): boolean {
   return Boolean(import.meta.env.VITE_FLOW_URL_RECEIPTS);
@@ -27,7 +28,9 @@ export function sendCaseReceipt(email: string, reportId: string, form: FormType,
     reportId,
     formTitle: FORMS_META[form]?.title || form,
     reporting: reporting === 'Named' ? 'Open' : reporting,
-    submittedAt: new Date().toISOString()
+    submittedAt: new Date().toISOString(),
+    siteUrl: siteUrl(),
+    environment: APP_ENV
   };
   fetch(flowUrl, {
     method: 'POST',

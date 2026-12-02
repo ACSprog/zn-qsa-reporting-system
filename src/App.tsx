@@ -22,6 +22,17 @@ import { FormPage } from './pages/FormPage';
 import { QsaCmsPortal } from './pages/QsaCmsPortal';
 import { AuthActionPage } from './pages/AuthActionPage';
 import { AnnouncementBanner } from './components/AnnouncementBanner';
+import { IS_LIVE } from './config/env';
+
+/** Thin strip on every page of the test system, so nobody mistakes it for the live one. */
+function TestSystemStrip() {
+  if (IS_LIVE) return null;
+  return (
+    <div className="bg-[#F37C1C] text-[#1E2522] text-[11px] font-extrabold tracking-wide text-center py-1 px-3">
+      TEST SYSTEM: for trying the system only. Real safety reports go to qsareport.zambia-airways.com
+    </div>
+  );
+}
 
 export default function App() {
   const [currentView, setCurrentView] = useState<'home' | 'form' | 'cms' | 'auth'>('home');
@@ -129,6 +140,8 @@ export default function App() {
   // Branded page for links in Firebase emails
   if (currentView === 'auth') {
     return (
+      <>
+      <TestSystemStrip />
       <AuthActionPage
         onGoToCms={() => {
           window.history.replaceState({}, '', '/admin');
@@ -139,6 +152,7 @@ export default function App() {
           setCurrentView('home');
         }}
       />
+      </>
     );
   }
 
@@ -146,6 +160,7 @@ export default function App() {
   if (currentView === 'cms') {
     return (
       <>
+        <TestSystemStrip />
         <AnnouncementBanner />
         <QsaCmsPortal onNavigatePublicSite={navigateToHome} onNavigatePublicForm={navigateToForm} />
       </>
@@ -155,6 +170,7 @@ export default function App() {
   // Otherwise, render the Public Safety Reporting Site
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 font-sans text-slate-900 selection:bg-[#1B8E44] selection:text-white">
+      <TestSystemStrip />
       {/* Super Admin announcement (e.g. scheduled maintenance) */}
       <AnnouncementBanner />
 
