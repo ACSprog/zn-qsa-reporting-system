@@ -71,6 +71,15 @@ async function main() {
   // Preview mode: no Firebase settings at all
   const env = { ...process.env };
   for (const k of Object.keys(env)) if (k.startsWith('VITE_')) delete env[k];
+  // Blank every setting explicitly: Vite gives these priority over .env.local, so the tests
+  // never touch a real Firebase project or Power Automate flow, even on a configured PC
+  for (const line of readFileSync('.env.example', 'utf8').split(/\r?\n/)) {
+    const m = /^(VITE_[A-Z0-9_]+)=/.exec(line);
+    if (m) env[m[1]] = '';
+  }
+  // Refuse to run against a server that is already there (it could be a different version)
+  const busy = await fetch(URL).then(() => true).catch(() => false);
+  if (busy) throw new Error(`Port ${PORT} is already in use. Stop that program and run the tests again.`);
   const server = spawn('npx', ['vite', '--port', String(PORT), '--strictPort', '--mode', 'e2e'], { env, stdio: 'ignore', shell: process.platform === 'win32' });
   try {
     for (let i = 0; i < 60; i++) {

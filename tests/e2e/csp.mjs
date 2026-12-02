@@ -5,7 +5,7 @@
  *   npm run test:csp
  */
 import { spawnSync } from 'child_process';
-import { mkdtempSync, writeFileSync } from 'fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
 import { chromium } from 'playwright-core';
@@ -34,6 +34,12 @@ function minimalPdf() {
 async function main() {
   const env = { ...process.env };
   for (const k of Object.keys(env)) if (k.startsWith('VITE_')) delete env[k];
+  // Blank every setting explicitly: Vite gives these priority over .env.local, so the tests
+  // never touch a real Firebase project or Power Automate flow, even on a configured PC
+  for (const line of readFileSync('.env.example', 'utf8').split(/\r?\n/)) {
+    const m = /^(VITE_[A-Z0-9_]+)=/.exec(line);
+    if (m) env[m[1]] = '';
+  }
   const build = spawnSync('npx', ['vite', 'build', '--mode', 'e2e'], { env, stdio: 'inherit', shell: process.platform === 'win32' });
   if (build.status !== 0) throw new Error('build failed');
 
