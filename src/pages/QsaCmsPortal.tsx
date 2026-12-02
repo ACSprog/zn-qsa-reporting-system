@@ -1,3 +1,9 @@
+/**
+ * QSA CMS console (/admin): sign-in (password, 2FA, lockout), and once signed in the inbox with
+ * search and filters, analytics, Excel sync, Audit Log (Super Admins), user accounts and CMS
+ * configuration. Access to each part depends on the user's level (Viewer, Officer, Manager,
+ * Super Admin); the database rules enforce the same limits.
+ */
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import {
   Lock,
@@ -96,6 +102,7 @@ interface QsaCmsPortalProps {
   onNavigatePublicForm?: (form: FormType) => void;
 }
 
+/** QSA CMS console (see file header). */
 export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite }) => {
   // Authentication & Authorization state
   const [currentUser, setCurrentUser] = useState<any>(null);

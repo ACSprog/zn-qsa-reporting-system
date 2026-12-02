@@ -1,3 +1,8 @@
+/**
+ * Evidence attachment box on the public form: take a photo or choose photos / PDFs (up to 5
+ * pictures). Every file is converted to a clean picture in the browser (lib/evidence.ts) before it
+ * is shown or sent.
+ */
 import React, { useRef, useState } from 'react';
 import {
   UploadCloud,
@@ -24,6 +29,7 @@ interface EvidenceUploadProps {
   disabled?: boolean;
 }
 
+/** Evidence attachment box (see file header). */
 export const EvidenceUpload: React.FC<EvidenceUploadProps> = ({
   files,
   onChange,

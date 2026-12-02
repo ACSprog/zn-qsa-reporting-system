@@ -1,3 +1,8 @@
+/**
+ * Audit Log page (Super Admins only): every recorded CMS action for a chosen period, with
+ * filters, an Excel export for auditors (with an "About this extract" sheet), the case audit
+ * pack, and the monthly review sign-off. See docs/AUDIT_TRAIL.md.
+ */
 import React, { useEffect, useMemo, useState } from 'react';
 import { downloadXlsx, objectsToRows } from '../lib/spreadsheet';
 import { ScrollText, Download, Loader2, Search, FileDown, ShieldCheck, AlertTriangle, RefreshCw } from 'lucide-react';

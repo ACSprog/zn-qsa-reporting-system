@@ -1,3 +1,7 @@
+/**
+ * Page wrapper for one reporting form: shows the form, then the confirmation screen after
+ * submitting.
+ */
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Home, ChevronRight } from 'lucide-react';
 import { FormType, ReportingType } from '../types';
@@ -11,6 +15,7 @@ interface FormPageProps {
   onSelectForm: (f: FormType) => void;
 }
 
+/** One reporting form page (see file header). */
 export const FormPage: React.FC<FormPageProps> = ({ form, onGoHome, onSelectForm }) => {
   const meta = FORMS_META[form];
 

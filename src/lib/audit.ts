@@ -68,6 +68,7 @@ export type AuditOutcome = 'success' | 'failure';
 
 // The signed-in user's CMS level, recorded on each entry (set by the CMS when it loads the role)
 let currentRole = '';
+/** Sets the CMS level recorded on the signed-in user's audit entries. */
 export function setAuditRole(role: string | null | undefined) {
   currentRole = role || '';
 }
@@ -87,6 +88,7 @@ export function deviceDescription(): string {
   return `${browser} on ${os}`.slice(0, 120);
 }
 
+/** Wording of an audit action for screens and exports. */
 export function actionLabel(action: string): string {
   return AUDIT_ACTIONS[action] || action;
 }

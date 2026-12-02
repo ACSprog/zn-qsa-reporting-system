@@ -4,6 +4,7 @@
  */
 import { fail, loadFirebaseTools } from '../fb-cli.mjs';
 
+/** Signs in with the Firebase CLI account and returns a Firestore REST client for the project. */
 export async function connectFirestore(projectId, accountEmail) {
   const fbt = loadFirebaseTools();
   let account;

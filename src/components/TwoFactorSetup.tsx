@@ -1,3 +1,8 @@
+/**
+ * Two-factor authentication (authenticator app, TOTP) for CMS users: shows the QR code / key,
+ * checks the first 6-digit code and enrols the app. Also used to replace or remove the app from
+ * "My account".
+ */
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import {

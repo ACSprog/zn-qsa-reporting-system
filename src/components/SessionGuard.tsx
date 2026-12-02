@@ -1,3 +1,8 @@
+/**
+ * CMS session limits: signs the user out after a period without activity (default 15 minutes)
+ * and after a maximum session length (default 8 hours), with a one-minute warning first.
+ * Activity in any CMS tab of the same browser keeps all tabs alive.
+ */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Clock } from 'lucide-react';
 import { SESSION_LIMITS, getSessionStartMs } from '../lib/firebase';
@@ -7,6 +12,7 @@ export const LAST_ACTIVITY_KEY = 'za_cms_last_activity';
 const WARNING_SECONDS = 60;
 const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart', 'scroll'] as const;
 
+/** Records CMS activity now (shared across tabs). */
 export function markCmsActivity() {
   try {
     localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
@@ -15,6 +21,7 @@ export function markCmsActivity() {
   }
 }
 
+/** Forgets the CMS activity time (on sign-out). */
 export function clearCmsActivity() {
   try {
     localStorage.removeItem(LAST_ACTIVITY_KEY);

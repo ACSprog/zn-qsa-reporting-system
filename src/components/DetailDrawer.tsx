@@ -1,3 +1,9 @@
+/**
+ * Case panel in the CMS: everything about one case (answers, evidence pictures, reporter identity
+ * for Managers), the QSA review (status and notes), case history (audit trail), the case audit
+ * pack, moving the case to another type, archive requests and decisions, Excel sync and
+ * permanent deletion.
+ */
 import React, { useEffect, useState } from 'react';
 import {
   X,
@@ -69,6 +75,7 @@ function formatWhen(v: any): string {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleString();
 }
 
+/** Case panel (see file header). Closes with the X button or the Esc key. */
 export const DetailDrawer: React.FC<DetailDrawerProps> = ({
   report,
   onClose,

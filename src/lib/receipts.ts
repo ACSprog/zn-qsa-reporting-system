@@ -9,10 +9,12 @@ import { FormType, ReportingType } from '../types';
 import { FORMS_META } from '../config/fields';
 import { APP_ENV, siteUrl } from '../config/env';
 
+/** True when the Power Automate flow that e-mails case numbers is set up. */
 export function isReceiptEmailConfigured(): boolean {
   return Boolean(import.meta.env.VITE_FLOW_URL_RECEIPTS);
 }
 
+/** Basic e-mail address check (format and length). */
 export function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim()) && email.trim().length <= 254;
 }

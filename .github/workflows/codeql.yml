@@ -15,6 +15,8 @@ permissions:
 
 jobs:
   analyze:
+    # Free for public repositories; on a private one it needs GitHub Advanced Security, so skip
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,3 +25,10 @@ jobs:
           languages: javascript-typescript
           queries: security-extended
       - uses: github/codeql-action/analyze@v3
+        with:
+          output: codeql-results
+      # Keep the findings as a downloadable file as well (Actions run -> Artifacts)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codeql-sarif
+          path: codeql-results

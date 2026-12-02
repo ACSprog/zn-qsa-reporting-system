@@ -1,3 +1,8 @@
+/**
+ * "Sync to Excel" for one case from the CMS: re-sends a case to Power Automate so it is added to
+ * (or re-added in) the right Excel sheet, without sending e-mails. Moved cases go to their new
+ * type's sheet and keep their case number.
+ */
 import { BaseReportData } from '../types';
 import { effectiveForm } from './display';
 import {

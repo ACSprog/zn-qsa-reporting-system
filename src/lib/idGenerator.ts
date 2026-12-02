@@ -1,8 +1,13 @@
+/**
+ * Case numbers and small report helpers: generates case numbers such as HAZ-20261202-K7Q2M,
+ * blanks identity fields for anonymous reports, and picks the category shown in lists.
+ */
 import { FormType, ReportingType } from '../types';
 import { FORMS_META } from '../config/fields';
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+/** New case number: <prefix>-<YYYYMMDD>-<5 random characters>, e.g. HAZ-20261202-K7Q2M. */
 export function generateReportId(form: FormType, dateObj: Date = new Date()): string {
   const prefix = FORMS_META[form]?.prefix || 'SAF';
   

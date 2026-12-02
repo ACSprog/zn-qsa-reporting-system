@@ -1,3 +1,6 @@
+/**
+ * Zambia Airways logo with the "Quality & Safety Assurance" caption, in several sizes.
+ */
 import React, { useState } from 'react';
 
 interface ZambiaAirwaysLogoProps {

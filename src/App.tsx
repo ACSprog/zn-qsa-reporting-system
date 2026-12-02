@@ -34,6 +34,7 @@ function TestSystemStrip() {
   );
 }
 
+/** Top-level router: public home and forms, the CMS (/admin, /cms, /qsa) and the e-mail link page (/auth/action). */
 export default function App() {
   const [currentView, setCurrentView] = useState<'home' | 'form' | 'cms' | 'auth'>('home');
   const [selectedForm, setSelectedForm] = useState<FormType>('hazard');

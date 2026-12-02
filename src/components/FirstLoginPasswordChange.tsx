@@ -1,3 +1,7 @@
+/**
+ * First sign-in with a temporary password: the user must choose their own password before they
+ * can use the CMS.
+ */
 import React, { useState } from 'react';
 import { KeyRound, Loader2, AlertTriangle, LogOut } from 'lucide-react';
 import { changeOwnPassword, clearMustChangePassword, isWelcomeFlowConfigured } from '../lib/accounts';

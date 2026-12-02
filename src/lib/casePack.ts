@@ -29,6 +29,7 @@ const local = (d: Date | null) =>
   d ? d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
 const utc = (d: Date | null) => (d ? d.toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC') : '');
 
+/** Builds the printable audit-pack page for one case. All case text is HTML-escaped. */
 export function buildCasePackHtml(report: BaseReportData, history: AuditEntry[], generatedBy: string, role: string): string {
   const now = new Date();
   const type = effectiveForm(report);

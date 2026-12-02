@@ -1,3 +1,8 @@
+/**
+ * Password building blocks shared by the CMS: the password strength checklist, a password
+ * field with show/hide, and a one-time notice carried to the sign-in page (e.g. "Password
+ * changed, please sign in again").
+ */
 import React, { useState } from 'react';
 import { Eye, EyeOff, Check, X, Lock } from 'lucide-react';
 import { ZambiaAirwaysLogo } from './ZambiaAirwaysLogo';
@@ -58,6 +63,7 @@ export interface PasswordCheck {
   required: boolean;
 }
 
+/** Checks a new password against the policy (length, mix of characters, repeat matches) and scores its strength. */
 export function checkPassword(pw: string, repeat: string): { checks: PasswordCheck[]; acceptable: boolean; score: number } {
   const checks: PasswordCheck[] = [
     { label: 'At least 8 characters', ok: pw.length >= 8, required: true },
@@ -218,6 +224,7 @@ export const NewPasswordFields: React.FC<{
 
 const LOGIN_NOTICE_KEY = 'za_cms_login_notice';
 
+/** Leaves a one-time message for the sign-in page (kept in this browser tab only). */
 export function setLoginNotice(text: string, email?: string) {
   try {
     sessionStorage.setItem(LOGIN_NOTICE_KEY, JSON.stringify({ text, email: email || '' }));
@@ -227,6 +234,7 @@ export function setLoginNotice(text: string, email?: string) {
   }
 }
 
+/** Reads and clears the one-time sign-in page message. */
 export function takeLoginNotice(): { text: string; email: string } | null {
   try {
     const raw = sessionStorage.getItem(LOGIN_NOTICE_KEY);

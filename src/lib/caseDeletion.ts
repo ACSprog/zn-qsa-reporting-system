@@ -1,3 +1,8 @@
+/**
+ * Permanent deletion dialogs (Super Admins only): asks the user to type the case number (or
+ * "DELETE N" for several) and a reason before calling permanentlyDeleteReport(), which keeps a
+ * deletion record and an audit-trail entry.
+ */
 import { BaseReportData } from '../types';
 import { permanentlyDeleteReport } from './firebase';
 

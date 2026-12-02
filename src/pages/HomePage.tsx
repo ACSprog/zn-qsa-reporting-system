@@ -1,3 +1,7 @@
+/**
+ * Public home page: the three report types with descriptions and examples, Just Culture statement
+ * and emergency contact.
+ */
 import React from 'react';
 import {
   AlertTriangle,
@@ -18,6 +22,7 @@ interface HomePageProps {
   onSelectForm: (form: FormType) => void;
 }
 
+/** Public home page. */
 export const HomePage: React.FC<HomePageProps> = ({ onSelectForm }) => {
   return (
     <div className="space-y-12">
