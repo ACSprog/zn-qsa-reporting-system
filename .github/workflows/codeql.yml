@@ -27,6 +27,22 @@ jobs:
       - uses: github/codeql-action/analyze@v3
         with:
           output: codeql-results
+      # List the findings in the log and the run summary (readable without Security-tab access)
+      - name: Findings summary
+        run: |
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import glob, json
+          total = 0
+          for f in glob.glob('codeql-results/*.sarif'):
+              for run in json.load(open(f))['runs']:
+                  rules = {r['id']: r for r in run['tool']['driver'].get('rules', [])}
+                  for r in run.get('results', []):
+                      total += 1
+                      sev = rules.get(r['ruleId'], {}).get('properties', {}).get('security-severity', '-')
+                      loc = r['locations'][0]['physicalLocation']
+                      print(f"- [{sev}] {r['ruleId']} {loc['artifactLocation']['uri']}:{loc['region']['startLine']}: {r['message']['text'][:200]}")
+          print(f"\nCodeQL findings: {total}")
+          PY
       # Keep the findings as a downloadable file as well (Actions run -> Artifacts)
       - uses: actions/upload-artifact@v4
         with:
