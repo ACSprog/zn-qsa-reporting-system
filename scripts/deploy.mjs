@@ -55,9 +55,18 @@ function readEnvFile(name) {
   return existsSync(file) ? parseEnv(readFileSync(file, 'utf8')) : null;
 }
 
+/**
+ * Runs a command and stops on failure. On Windows, npm / npx / firebase are .cmd files that need a
+ * shell, and a shell joins arguments with spaces, so every argument is quoted into one command
+ * line here (otherwise "-m TEST main@abc" splits into several arguments).
+ */
 function run(cmd, args, env) {
-  const res = spawnSync(cmd, args, { stdio: 'inherit', shell: process.platform === 'win32', env });
-  if (res.status !== 0) stop(`"${cmd} ${args.join(' ')}" failed.`);
+  const line = [cmd, ...args].map((a) => (/[\s"&|<>^]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a)).join(' ');
+  const res =
+    process.platform === 'win32'
+      ? spawnSync(line, { stdio: 'inherit', shell: true, env })
+      : spawnSync(cmd, args, { stdio: 'inherit', env });
+  if (res.status !== 0) stop(`"${line}" failed.`);
 }
 
 const REQUIRED = [
@@ -170,7 +179,7 @@ async function main() {
 
   // 7. Publish rules + site together ----------------------------------------------------------------
   step(`Publishing database rules and site to ${label}`);
-  run('firebase', ['deploy', '--only', 'firestore:rules,hosting', '--project', target, '-m', `${label} ${gitInfo}`]);
+  run('firebase', ['deploy', '--only', 'firestore:rules,hosting', '--project', target, '-m', `${label}-${gitInfo}`]);
   green(`${label} is updated (${gitInfo}). Ask users to reload the page (Ctrl+Shift+R) if they had it open.`);
 }
 
