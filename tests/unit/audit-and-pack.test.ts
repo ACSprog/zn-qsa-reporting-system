@@ -66,8 +66,8 @@ describe('case audit pack', () => {
 });
 
 describe('environment', () => {
-  it('defaults to TEST when VITE_APP_ENV is not "live"', () => {
+  it('defaults to TEST when VITE_APP_ENV is not "live"; same authenticator name everywhere', () => {
     expect(APP_ENV).toBe('test');
-    expect(AUTHENTICATOR_ISSUER).toBe('Zambia Airways QSA (Test)');
+    expect(AUTHENTICATOR_ISSUER).toBe('Zambia Airways QSA');
   });
 });

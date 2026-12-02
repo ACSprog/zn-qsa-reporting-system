@@ -59,9 +59,9 @@ build targets the live project and publishes rules + site together.
 
 ## G. Smoke test on LIVE (10 minutes)
 
-- [ ] https://qsareport.zambia-airways.com opens with a padlock and **no orange TEST strip**
+- [ ] https://qsareport.zambia-airways.com opens with a padlock
 - [ ] Submit one Anonymous hazard with a photo → case number shown; QSA alert arrives once
-- [ ] CMS `/admin`: sign in with 2FA (authenticator entry "Zambia Airways QSA", without "(Test)")
+- [ ] CMS `/admin`: sign in with 2FA
 - [ ] Open the case, save a review → "Saved ✓"; Case history shows it; Audit Log lists it
 - [ ] Permanently delete the smoke-test case (Super Admin) with reason "Go-live smoke test"
 - [ ] Audit Log → **Record review of this period**: "System go-live, audit trail started"
