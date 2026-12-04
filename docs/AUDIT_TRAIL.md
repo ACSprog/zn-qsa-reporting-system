@@ -26,7 +26,7 @@ Hand this document to an auditor together with the exports described in section 
 | Area | Actions |
 |---|---|
 | Sign-ins and passwords | Signed in (password, or password + authenticator code), failed sign-in, wrong authenticator code, signed out, changed own password, set a new password from the e-mailed link |
-| Cases | Status / notes updated (before and after), reporter identity viewed, moved to another report type, archive requested / approved / rejected, archived, restored, permanently deleted (with reason), sent to Excel / SharePoint |
+| Cases | Status / notes updated (before and after), Officer's proposed change and its approval or rejection, reporter identity viewed, moved to another report type, archive requested / approved / rejected, archived, restored, permanently deleted (with reason), sent to Excel / SharePoint |
 | User accounts | User added, role changed (before and after), blocked, unblocked, 2FA started / stopped, CMS access removed, password reset mail sent, account unlocked, Super Admin confirmation requested / approved / declined / withdrawn |
 | Security settings | 2FA switched on for everyone |
 | Announcements | Created, edited, switched on/off, deleted |

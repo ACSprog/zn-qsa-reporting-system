@@ -91,8 +91,8 @@ Each CMS user has one of four levels (stored as `role` on `admins/{uid}`):
 | Level | Can |
 |---|---|
 | **Viewer** | View reports and attachments |
-| **Officer** | Also update status and notes, and **request deletion** of a report (with a reason) |
-| **Manager** | Also **approve or reject deletion requests**, archive/restore reports, see reporter identities, and add / change / block / remove **Viewers and Officers** |
+| **Officer** | Also **propose** status and notes changes and **request deletion** of a report (with a reason); a Manager or Super Admin approves each on the **Approvals** page |
+| **Manager** | Also **approve or reject Officers' proposed changes and deletion requests**, archive/restore reports, see reporter identities, and add / change / block / remove **Viewers and Officers** |
 | **Super Admin** | Everything, including creating, promoting, blocking and removing **Managers and Super Admins** |
 
 Nobody can change, block or remove their own account. `npm run setup:firebase` makes the given login a Super Admin. Older setups' `qsaAdmins` members are treated as Managers until a Super Admin changes them; `admins` docs without a role are Officers.

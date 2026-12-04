@@ -318,6 +318,20 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/auditLog/$(ref)).data.at == request.time;
     }
 
+    // An Officer proposing a status / notes change; a Manager or Super Admin approves it.
+    // Officers can no longer change status or notes directly.
+    function isNewReviewRequest() {
+      let rr = request.resource.data.reviewRequest;
+      return reportChanges().hasOnly(['reviewRequest', 'auditRef'])
+        && resource.data.get('reviewRequest', {'status': 'none'}).status != 'pending'
+        && rr.keys().hasOnly(['status', 'requestedBy', 'requestedByEmail', 'requestedAt', 'proposedStatus', 'proposedNotes'])
+        && rr.status == 'pending'
+        && rr.requestedBy == request.auth.uid
+        && rr.requestedAt == request.time
+        && rr.proposedStatus in ['New', 'Under review', 'Action required', 'Closed']
+        && rr.proposedNotes is string && rr.proposedNotes.size() <= 20000;
+    }
+
     // An Officer asking a Manager to delete (archive) a report
     function isNewDeletionRequest() {
       let dr = request.resource.data.deletionRequest;
@@ -346,17 +360,18 @@ service cloud.firestore {
         // identity fields must never be stored on the report document
         && !request.resource.data.keys().hasAny(['name', 'department', 'position', 'contact'])
         // deletion requests can only be added later by CMS Officers
-        && !('deletionRequest' in request.resource.data);
+        && !('deletionRequest' in request.resource.data)
+        && !('reviewRequest' in request.resource.data);
 
       allow read: if isAdmin() && isReportForm(form);
 
-      // Viewers: no updates. Officers: status/notes, or a deletion request.
-      // Managers: status/notes, archive/restore (deleted) and deciding deletion requests.
+      // Viewers: no updates. Officers: PROPOSE a status/notes change, or ask for archiving.
+      // Managers: status/notes, archive/restore (deleted), deciding proposals and deletion requests.
       // Every change must carry its audit entry (caseAuditRecorded).
       allow update: if isReportForm(form) && validStatus() && (
-        (reportChanges().hasOnly(['status', 'notes', 'auditRef']) && caseAuditRecorded(reportId) && isOfficer())
+        (isNewReviewRequest() && caseAuditRecorded(reportId) && isOfficer())
         || (isNewDeletionRequest() && caseAuditRecorded(reportId) && isOfficer())
-        || (reportChanges().hasOnly(['status', 'notes', 'deleted', 'deletionRequest', 'reclassifiedTo', 'reclassification', 'auditRef'])
+        || (reportChanges().hasOnly(['status', 'notes', 'deleted', 'deletionRequest', 'reviewRequest', 'reclassifiedTo', 'reclassification', 'auditRef'])
           && caseAuditRecorded(reportId)
           && request.resource.data.deleted is bool
           // Moving a case to another report type keeps its number; only current types allowed

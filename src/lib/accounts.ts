@@ -42,7 +42,7 @@ export const ROLE_INFO: Record<CmsRole, { label: string; description: string }> 
   viewer: { label: 'Viewer', description: 'Can view reports only.' },
   officer: {
     label: 'Officer',
-    description: 'Can view reports, update status and notes, and request deletion (needs Manager approval).'
+    description: 'Can view reports and propose status / notes changes and deletions; a Manager or Super Admin approves them.'
   },
   manager: {
     label: 'Manager',
