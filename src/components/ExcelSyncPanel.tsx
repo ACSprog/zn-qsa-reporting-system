@@ -1,8 +1,13 @@
+/**
+ * "SharePoint & Excel Sync" page: choose cases (filters, tick boxes) and send them to Excel through
+ * Power Automate one after another, with a progress bar and a stop button. Officers and above.
+ */
 import React, { useMemo, useRef, useState } from 'react';
 import { FileSpreadsheet, RefreshCw, Loader2, Square, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { BaseReportData, CmsRole, FormType } from '../types';
 import { reportGroup } from '../lib/display';
 import { restoreReportToExcel } from '../lib/restoreToExcel';
+import { FORMS_META } from '../config/fields';
 
 type GroupFilter = 'all' | 'hazard' | 'occurrence' | 'concern';
 
@@ -33,6 +38,7 @@ export default function ExcelSyncPanel({ reports, role }: Props) {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [includeArchived, setIncludeArchived] = useState(false);
+  const [reporting, setReporting] = useState<'all' | 'Named' | 'Confidential' | 'Anonymous'>('all');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number; current: string } | null>(null);
@@ -44,10 +50,11 @@ export default function ExcelSyncPanel({ reports, role }: Props) {
       reports
         .filter((r) => (includeArchived ? true : !r.deleted))
         .filter((r) => group === 'all' || reportGroup(r) === (group as FormType))
+        .filter((r) => reporting === 'all' || r.reporting === reporting)
         .filter((r) => !from || (r.dateReported || '') >= from)
-        .filter((r) => !to || (r.dateReported || '') <= to)
-        .sort((a, b) => (a.dateReported || '').localeCompare(b.dateReported || '') || a.reportId.localeCompare(b.reportId)),
-    [reports, group, from, to, includeArchived]
+        // Keep the Inbox order (newest first), so new cases of every type are at the top
+        .filter((r) => !to || (r.dateReported || '') <= to),
+    [reports, group, from, to, includeArchived, reporting]
   );
 
   const chosen = matching.filter((r) => selected.has(r.reportId));
@@ -128,7 +135,7 @@ export default function ExcelSyncPanel({ reports, role }: Props) {
       ) : (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           {/* Filters */}
-          <div className="p-4 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+          <div className="p-4 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
             <label className="space-y-1">
               <span className="font-bold text-slate-600 block">Report type</span>
               <select
@@ -144,6 +151,20 @@ export default function ExcelSyncPanel({ reports, role }: Props) {
               </select>
             </label>
             <label className="space-y-1">
+              <span className="font-bold text-slate-600 block">Reporting mode</span>
+              <select
+                value={reporting}
+                onChange={(e) => setReporting(e.target.value as typeof reporting)}
+                disabled={running}
+                className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white"
+              >
+                <option value="all">Open, Confidential and Anonymous</option>
+                <option value="Named">Open</option>
+                <option value="Confidential">Confidential</option>
+                <option value="Anonymous">Anonymous</option>
+              </select>
+            </label>
+            <label className="space-y-1">
               <span className="font-bold text-slate-600 block">Reported from</span>
               <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} disabled={running} className="w-full px-2.5 py-2 rounded-lg border border-slate-300" />
             </label>
@@ -151,7 +172,7 @@ export default function ExcelSyncPanel({ reports, role }: Props) {
               <span className="font-bold text-slate-600 block">Reported to</span>
               <input type="date" value={to} onChange={(e) => setTo(e.target.value)} disabled={running} className="w-full px-2.5 py-2 rounded-lg border border-slate-300" />
             </label>
-            <label className="flex items-center gap-2 sm:pt-5 font-semibold text-slate-600 cursor-pointer">
+            <label className="flex items-center gap-2 lg:pt-5 font-semibold text-slate-600 cursor-pointer">
               <input type="checkbox" checked={includeArchived} onChange={(e) => setIncludeArchived(e.target.checked)} disabled={running} className="w-4 h-4 accent-[#1B8E44]" />
               Include archived cases
             </label>
@@ -215,8 +236,8 @@ export default function ExcelSyncPanel({ reports, role }: Props) {
           </div>
 
           {/* Case list */}
-          <div className="max-h-[480px] overflow-y-auto">
-            <table className="w-full text-left text-xs">
+          <div className="max-h-[480px] overflow-auto">
+            <table className="w-full min-w-[640px] text-left text-xs">
               <thead className="bg-slate-100/80 text-slate-700 font-extrabold uppercase tracking-wider sticky top-0">
                 <tr>
                   <th className="py-2.5 pl-4 pr-0 w-8">
@@ -248,7 +269,14 @@ export default function ExcelSyncPanel({ reports, role }: Props) {
                           {r.reportId}
                           {res && (res.ok ? <CheckCircle2 className="inline w-3.5 h-3.5 ml-1.5 text-emerald-600" /> : <AlertTriangle className="inline w-3.5 h-3.5 ml-1.5 text-rose-600" />)}
                         </td>
-                        <td className="py-2 px-3">{GROUP_LABEL[reportGroup(r) as Exclude<GroupFilter, 'all'>] || r.form}</td>
+                        <td className="py-2 px-3">
+                          {GROUP_LABEL[reportGroup(r) as Exclude<GroupFilter, 'all'>] || r.form}
+                          {r.reclassifiedTo && r.reclassifiedTo !== r.form && (
+                            <span className="ml-1.5 text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
+                              Moved {FORMS_META[r.form].prefix} → {FORMS_META[r.reclassifiedTo].prefix}
+                            </span>
+                          )}
+                        </td>
                         <td className="py-2 px-3 font-mono text-slate-600">{r.dateReported || '-'}</td>
                         <td className="py-2 px-3 max-w-[200px] truncate" title={r.location}>{r.location || '-'}</td>
                         <td className="py-2 px-3">{r.deleted ? 'Archived' : r.status}</td>

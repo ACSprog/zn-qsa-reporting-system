@@ -302,13 +302,40 @@ service cloud.firestore {
     }
 
     function validStatus() {
-      return request.resource.data.status in ['New', 'Under review', 'Action required', 'Closed'];
+      return request.resource.data.status in ['New', 'Under review', 'Action required', 'Closed']
+        // QSA notes: text, bounded size
+        && request.resource.data.get('notes', '') is string
+        && request.resource.data.get('notes', '').size() <= 20000;
+    }
+
+    // Audit trail (ISO 27001 A.8.15): every change to a case must write its audit entry in the
+    // same batch. The case stores the entry's id in auditRef; the entry must be brand new (written
+    // at this very request time) and about this case. One lookup (getAfter).
+    function caseAuditRecorded(reportId) {
+      let ref = request.resource.data.get('auditRef', '');
+      return ref is string && ref != '' && ref != resource.data.get('auditRef', '')
+        && getAfter(/databases/$(database)/documents/auditLog/$(ref)).data.targetId == reportId
+        && getAfter(/databases/$(database)/documents/auditLog/$(ref)).data.at == request.time;
+    }
+
+    // An Officer proposing a status / notes change; a Manager or Super Admin approves it.
+    // Officers can no longer change status or notes directly.
+    function isNewReviewRequest() {
+      let rr = request.resource.data.reviewRequest;
+      return reportChanges().hasOnly(['reviewRequest', 'auditRef'])
+        && resource.data.get('reviewRequest', {'status': 'none'}).status != 'pending'
+        && rr.keys().hasOnly(['status', 'requestedBy', 'requestedByEmail', 'requestedAt', 'proposedStatus', 'proposedNotes'])
+        && rr.status == 'pending'
+        && rr.requestedBy == request.auth.uid
+        && rr.requestedAt == request.time
+        && rr.proposedStatus in ['New', 'Under review', 'Action required', 'Closed']
+        && rr.proposedNotes is string && rr.proposedNotes.size() <= 20000;
     }
 
     // An Officer asking a Manager to delete (archive) a report
     function isNewDeletionRequest() {
       let dr = request.resource.data.deletionRequest;
-      return reportChanges().hasOnly(['deletionRequest'])
+      return reportChanges().hasOnly(['deletionRequest', 'auditRef'])
         && resource.data.deleted == false
         && resource.data.get('deletionRequest', {'status': 'none'}).status != 'pending'
         && dr.keys().hasOnly(['status', 'requestedBy', 'requestedByEmail', 'requestedAt', 'reason'])
@@ -333,16 +360,19 @@ service cloud.firestore {
         // identity fields must never be stored on the report document
         && !request.resource.data.keys().hasAny(['name', 'department', 'position', 'contact'])
         // deletion requests can only be added later by CMS Officers
-        && !('deletionRequest' in request.resource.data);
+        && !('deletionRequest' in request.resource.data)
+        && !('reviewRequest' in request.resource.data);
 
       allow read: if isAdmin() && isReportForm(form);
 
-      // Viewers: no updates. Officers: status/notes, or a deletion request.
-      // Managers: status/notes, archive/restore (deleted) and deciding deletion requests.
+      // Viewers: no updates. Officers: PROPOSE a status/notes change, or ask for archiving.
+      // Managers: status/notes, archive/restore (deleted), deciding proposals and deletion requests.
+      // Every change must carry its audit entry (caseAuditRecorded).
       allow update: if isReportForm(form) && validStatus() && (
-        (reportChanges().hasOnly(['status', 'notes']) && isOfficer())
-        || (isNewDeletionRequest() && isOfficer())
-        || (reportChanges().hasOnly(['status', 'notes', 'deleted', 'deletionRequest', 'reclassifiedTo', 'reclassification'])
+        (isNewReviewRequest() && caseAuditRecorded(reportId) && isOfficer())
+        || (isNewDeletionRequest() && caseAuditRecorded(reportId) && isOfficer())
+        || (reportChanges().hasOnly(['status', 'notes', 'deleted', 'deletionRequest', 'reviewRequest', 'reclassifiedTo', 'reclassification', 'auditRef'])
+          && caseAuditRecorded(reportId)
           && request.resource.data.deleted is bool
           // Moving a case to another report type keeps its number; only current types allowed
           && request.resource.data.get('reclassifiedTo', 'hazard') in ['hazard', 'occurrence', 'concern']
@@ -351,16 +381,28 @@ service cloud.firestore {
 
       // Permanent deletion: Super Admins only (the CMS also deletes the evidence files and the
       // reporter's identity, and writes an audit record to caseDeletions/{reportId})
-      allow delete: if isReportForm(form) && isSuperAdmin();
+      // The deletion record must exist first, so a case can't disappear without a trace.
+      allow delete: if isReportForm(form)
+        && exists(/databases/$(database)/documents/caseDeletions/$(reportId))
+        && isSuperAdmin();
 
       // Evidence subcollection (1 to 5 files per report)
       match /evidence/{n} {
+        // Only in the same save as a NEW report that declares at least n files, so nobody can
+        // add pictures to someone else's case later (2 lookups).
         allow create: if isActiveReportForm(form)
           && n in ['1', '2', '3', '4', '5']
+          && !exists(/databases/$(database)/documents/$(form)/$(reportId))
+          && getAfter(/databases/$(database)/documents/$(form)/$(reportId)).data.evidenceCount >= int(n)
           && request.resource.data.keys().hasOnly(['name', 'contentType', 'size', 'data', 'order', 'createdAt'])
-          && request.resource.data.contentType in ['image/jpeg', 'application/pdf']
+          // Malware protection (A.8.7): only clean JPEG pictures are accepted. The website converts
+          // photos and PDF pages to JPEG; the data must start with the JPEG signature (FF D8 FF,
+          // "/9j/" in base64) and contain only base64 characters, so a disguised file is refused
+          // even if someone sends it around the website.
+          && request.resource.data.contentType == 'image/jpeg'
           && request.resource.data.data is string
           && request.resource.data.data.size() < 850000
+          && request.resource.data.data.matches('/9j/[A-Za-z0-9+/]*={0,2}')
           && request.resource.data.createdAt == request.time;
         allow read: if isAdmin();
         allow update: if false;
@@ -368,9 +410,22 @@ service cloud.firestore {
       }
     }
 
+    // Case numbers start with the form's prefix: HAZ- hazard, IA- occurrence, SC- concern
+    function formOfCase(reportId) {
+      return reportId.matches('HAZ-.*') ? 'hazard'
+        : reportId.matches('IA-.*') ? 'occurrence'
+        : reportId.matches('SC-.*') ? 'concern'
+        : 'none';
+    }
+
     // Reporter identities collection (isolated from report documents)
     match /identities/{reportId} {
-      allow create: if !exists(/databases/$(database)/documents/identities/$(reportId))
+      // Only in the same save as the NEW report it belongs to, with the same reporting mode, so a
+      // name can never be attached to an anonymous or existing case afterwards (2-3 lookups).
+      allow create: if formOfCase(reportId) != 'none'
+        && !exists(/databases/$(database)/documents/$(formOfCase(reportId))/$(reportId))
+        && getAfter(/databases/$(database)/documents/$(formOfCase(reportId))/$(reportId)).data.reporting == request.resource.data.reporting
+        && !exists(/databases/$(database)/documents/identities/$(reportId))
         && request.resource.data.keys().hasOnly(['name', 'department', 'position', 'contact', 'email', 'createdAt', 'reporting', 'reportId'])
         && request.resource.data.reporting in ['Named', 'Confidential']
         && request.resource.data.reportId == reportId
@@ -396,6 +451,51 @@ service cloud.firestore {
         && request.resource.data.deletedAt == request.time
         && request.resource.data.reason is string && request.resource.data.reason.size() <= 500
         && isSuperAdmin();
+      allow update, delete: if false;
+    }
+
+    // ---- Audit trail (ISO/IEC 27001:2022 A.8.15 Logging) ----
+    // Append-only: entries can be added but never changed or deleted, by anyone, including
+    // Super Admins. The time is set by Google's servers (A.8.17), the person by their sign-in.
+    function validAuditEntry() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['at', 'actorUid', 'actorEmail', 'actorRole', 'action', 'outcome', 'device',
+                               'targetType', 'targetId', 'summary', 'details'])
+        && d.at == request.time
+        && d.action is string && d.action.size() > 0 && d.action.size() <= 60
+        && d.outcome in ['success', 'failure']
+        && d.targetType in ['case', 'account', 'session', 'settings', 'announcement', 'export', 'audit']
+        && d.targetId is string && d.targetId.size() <= 200
+        && d.summary is string && d.summary.size() <= 1000
+        && d.device is string && d.device.size() <= 120
+        && d.actorRole is string && d.actorRole.size() <= 20
+        && d.actorEmail is string && d.actorEmail.size() <= 254
+        && d.details is map && d.details.keys().size() <= 20;
+    }
+
+    match /auditLog/{entryId} {
+      allow create: if validAuditEntry() && (
+        // A CMS user recording their own action, in their own name
+        (isSignedIn()
+          && request.resource.data.actorUid == request.auth.uid
+          && request.resource.data.actorEmail == request.auth.token.get('email', '')
+          && isAdmin())
+        // A failed sign-in (nobody is signed in): records the e-mail that was tried
+        || (request.resource.data.action == 'session.sign-in-failed'
+          && request.resource.data.actorUid == ''
+          && request.resource.data.actorRole == ''
+          && request.resource.data.outcome == 'failure'
+          && request.resource.data.targetType == 'session'
+          // anyone can write these, so keep them small (no log flooding with large entries)
+          && request.resource.data.details.keys().hasOnly(['reason'])
+          && request.resource.data.details.get('reason', '') is string
+          && request.resource.data.details.get('reason', '').size() <= 300
+          && request.resource.data.summary.size() <= 300
+          && request.resource.data.targetId.size() <= 254)
+      );
+      // Need-to-know (A.5.15, A.8.3): Super Admins read everything; Managers only the history
+      // of cases (for the case panel and case audit packs)
+      allow read: if (resource.data.targetType == 'case' && isManager()) || isSuperAdmin();
       allow update, delete: if false;
     }
   }

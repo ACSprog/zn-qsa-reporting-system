@@ -1,0 +1,50 @@
+# Static application security testing (SAST) with GitHub CodeQL.
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '23 4 * * 1' # weekly, Monday 04:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  analyze:
+    # Free for public repositories; on a private one it needs GitHub Advanced Security, so skip
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          queries: security-extended
+      - uses: github/codeql-action/analyze@v3
+        with:
+          output: codeql-results
+      # List the findings in the log and the run summary (readable without Security-tab access)
+      - name: Findings summary
+        run: |
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import glob, json
+          total = 0
+          for f in glob.glob('codeql-results/*.sarif'):
+              for run in json.load(open(f))['runs']:
+                  rules = {r['id']: r for r in run['tool']['driver'].get('rules', [])}
+                  for r in run.get('results', []):
+                      total += 1
+                      sev = rules.get(r['ruleId'], {}).get('properties', {}).get('security-severity', '-')
+                      loc = r['locations'][0]['physicalLocation']
+                      print(f"- [{sev}] {r['ruleId']} {loc['artifactLocation']['uri']}:{loc['region']['startLine']}: {r['message']['text'][:200]}")
+          print(f"\nCodeQL findings: {total}")
+          PY
+      # Keep the findings as a downloadable file as well (Actions run -> Artifacts)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codeql-sarif
+          path: codeql-results

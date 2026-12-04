@@ -1,3 +1,8 @@
+/**
+ * Evidence attachment box on the public form: take a photo or choose photos / PDFs (up to 5
+ * pictures). Every file is converted to a clean picture in the browser (lib/evidence.ts) before it
+ * is shown or sent.
+ */
 import React, { useRef, useState } from 'react';
 import {
   UploadCloud,
@@ -13,7 +18,6 @@ import {
 import { ProcessedEvidenceFile, ReportingType } from '../types';
 import {
   MAX_FILES_PER_REPORT,
-  MAX_FILE_SIZE_BYTES,
   processEvidenceFiles,
   reindexEvidenceFiles
 } from '../lib/evidence';
@@ -25,6 +29,7 @@ interface EvidenceUploadProps {
   disabled?: boolean;
 }
 
+/** Evidence attachment box (see file header). */
 export const EvidenceUpload: React.FC<EvidenceUploadProps> = ({
   files,
   onChange,
@@ -36,6 +41,7 @@ export const EvidenceUpload: React.FC<EvidenceUploadProps> = ({
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMessages, setErrorMessages] = useState<string[]>([]);
+  const [noticeMessages, setNoticeMessages] = useState<string[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [previewFile, setPreviewFile] = useState<ProcessedEvidenceFile | null>(null);
 
@@ -44,6 +50,7 @@ export const EvidenceUpload: React.FC<EvidenceUploadProps> = ({
   const handleFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
     setErrorMessages([]);
+    setNoticeMessages([]);
     setIsProcessing(true);
 
     try {
@@ -52,6 +59,9 @@ export const EvidenceUpload: React.FC<EvidenceUploadProps> = ({
 
       if (result.errors.length > 0) {
         setErrorMessages(result.errors);
+      }
+      if (result.notices.length > 0) {
+        setNoticeMessages(result.notices);
       }
 
       if (result.processed.length > 0) {
@@ -108,8 +118,8 @@ export const EvidenceUpload: React.FC<EvidenceUploadProps> = ({
           <div>
             <strong className="font-semibold">Anonymous Protection Active:</strong>
             <p className="mt-0.5">
-              Photos are automatically cleaned of location (GPS), camera model, and device data before sending.
-              PDF attachments are disabled for anonymous submissions to prevent author name leakage.
+              Photos and PDF pages are converted into clean pictures before sending: location (GPS), camera,
+              device and document author details are removed.
             </p>
           </div>
         </div>
@@ -117,7 +127,8 @@ export const EvidenceUpload: React.FC<EvidenceUploadProps> = ({
         <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-600 flex items-start gap-2.5">
           <FileCheck className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
           <p>
-            Accepted formats: JPEG, PNG, WebP, and PDF (max 600 KB each). All files are automatically assigned neutral reference names upon submission.
+            Accepted: photos (JPEG, PNG, WebP) and PDF documents. For your safety and ours, everything is converted
+            into clean pictures before sending (each PDF page becomes one picture), and files get neutral names.
           </p>
         </div>
       )}
@@ -148,7 +159,7 @@ export const EvidenceUpload: React.FC<EvidenceUploadProps> = ({
         <input
           ref={fileInputRef}
           type="file"
-          accept={isAnonymous ? 'image/jpeg,image/png,image/webp' : 'image/jpeg,image/png,image/webp,application/pdf'}
+          accept="image/jpeg,image/png,image/webp,application/pdf"
           multiple
           disabled={disabled || files.length >= MAX_FILES_PER_REPORT || isProcessing}
           className="hidden"
@@ -209,9 +220,7 @@ export const EvidenceUpload: React.FC<EvidenceUploadProps> = ({
             </div>
             <p className="text-sm font-medium text-slate-700">or drag and drop here</p>
             <p className="text-xs text-slate-500 mt-1">
-              {isAnonymous
-                ? 'Photos only (JPEG, PNG, WebP) • Up to 600 KB per photo'
-                : 'JPEG, PNG, WebP or PDF • Up to 600 KB per file'}
+              Photos or PDF • Up to {MAX_FILES_PER_REPORT} pictures (each PDF page counts as one)
             </p>
           </div>
         )}
@@ -229,6 +238,18 @@ export const EvidenceUpload: React.FC<EvidenceUploadProps> = ({
               <li key={i}>{msg}</li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {/* Notices (e.g. a long PDF that was cut short) */}
+      {noticeMessages.length > 0 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-900 space-y-1">
+          {noticeMessages.map((msg, i) => (
+            <p key={i} className="flex gap-1.5">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+              {msg}
+            </p>
+          ))}
         </div>
       )}
 
@@ -270,7 +291,7 @@ export const EvidenceUpload: React.FC<EvidenceUploadProps> = ({
                       {file.name}
                     </p>
                     <p className="text-[11px] text-slate-500">
-                      {fileKb} KB • {isPdf ? 'Document (PDF)' : 'JPEG (EXIF Stripped)'}
+                      {fileKb} KB • {isPdf ? 'Document (PDF)' : 'Clean picture'}
                     </p>
                   </div>
 

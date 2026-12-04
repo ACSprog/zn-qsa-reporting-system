@@ -22,7 +22,7 @@ import { FormPage } from './pages/FormPage';
 import { QsaCmsPortal } from './pages/QsaCmsPortal';
 import { AuthActionPage } from './pages/AuthActionPage';
 import { AnnouncementBanner } from './components/AnnouncementBanner';
-
+/** Top-level router: public home and forms, the CMS (/admin, /cms, /qsa) and the e-mail link page (/auth/action). */
 export default function App() {
   const [currentView, setCurrentView] = useState<'home' | 'form' | 'cms' | 'auth'>('home');
   const [selectedForm, setSelectedForm] = useState<FormType>('hazard');

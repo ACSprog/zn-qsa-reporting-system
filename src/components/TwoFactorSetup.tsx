@@ -1,3 +1,8 @@
+/**
+ * Two-factor authentication (authenticator app, TOTP) for CMS users: shows the QR code / key,
+ * checks the first 6-digit code and enrols the app. Also used to replace or remove the app from
+ * "My account".
+ */
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import {
@@ -10,8 +15,9 @@ import {
 import { ShieldCheck, Loader2, Mail, AlertTriangle, CheckCircle2, Smartphone, LogOut, Copy } from 'lucide-react';
 import { getFirebaseHandles, withCmsContinueLink } from '../lib/firebase';
 import { ZambiaAirwaysLogo } from './ZambiaAirwaysLogo';
+import { AUTHENTICATOR_ISSUER } from '../config/env';
 
-const ISSUER = 'Zambia Airways QSA';
+const ISSUER = AUTHENTICATOR_ISSUER;
 
 function friendly(e: any): string {
   const code: string = e?.code || '';
@@ -217,10 +223,10 @@ const EnrollFlow: React.FC<FlowProps> = ({ onEnrolled }) => {
           <input
             inputMode="numeric"
             autoComplete="one-time-code"
-            maxLength={7}
+            maxLength={6}
             disabled={!secret}
             value={code}
-            onChange={(e) => setCode(e.target.value)}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
             placeholder="123456"
             className="w-36 px-3 py-2 rounded-lg border border-slate-300 font-mono text-lg tracking-widest focus:outline-none focus:ring-2 focus:ring-[#1B8E44]/40"
           />

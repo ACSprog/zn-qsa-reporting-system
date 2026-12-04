@@ -1,3 +1,8 @@
+/**
+ * The reporting form itself: draws the questions for the chosen form (config/fields.ts), the
+ * reporting mode (Open / Confidential / Anonymous), evidence and the optional "e-mail me my case
+ * number", validates the answers and submits the report.
+ */
 import React, { useState, useId } from 'react';
 import {
   AlertCircle,
@@ -38,6 +43,7 @@ interface FormRendererProps {
   onCancel: () => void;
 }
 
+/** Reporting form (see file header). */
 export const FormRenderer: React.FC<FormRendererProps> = ({
   form,
   onSuccess,
@@ -158,6 +164,8 @@ export const FormRenderer: React.FC<FormRendererProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
+    // Safety net: the case number must carry this form's prefix (HAZ-, IA-, SC-)
+    const caseId = reportId.startsWith(`${FORMS_META[form].prefix}-`) ? reportId : generateReportId(form);
 
     // Bot trap check: if honeypot filled, silently pretend success.
     // Logged so a real user hit by browser autofill can be diagnosed from the console.
@@ -193,14 +201,14 @@ export const FormRenderer: React.FC<FormRendererProps> = ({
         reporting
       );
 
-      const result = await submitSafetyReport(form, reportId, payloadData, evidenceFiles, receiptEmail);
+      const result = await submitSafetyReport(form, caseId, payloadData, evidenceFiles, receiptEmail);
 
       if (result.success) {
         const email = receiptEmail.trim();
         const receipt: CaseReceipt | undefined = email
-          ? { email, sent: sendCaseReceipt(email, reportId, form, reporting) }
+          ? { email, sent: sendCaseReceipt(email, caseId, form, reporting) }
           : undefined;
-        onSuccess(reportId, reporting, receipt);
+        onSuccess(caseId, reporting, receipt);
       } else {
         setSubmitError(result.error || 'Failed to submit report. Please try again.');
         setIsSubmitting(false);

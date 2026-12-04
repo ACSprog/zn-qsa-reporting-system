@@ -1,3 +1,9 @@
+/**
+ * User Accounts page: lists CMS users with their level, 2FA and lock status, and lets Managers and
+ * Super Admins add users, change levels, block / unblock, unlock (password reset mail), start /
+ * stop 2FA per person and remove access. Changes to another Super Admin need that person's
+ * confirmation (two-person rule). Every action is recorded in the audit trail.
+ */
 import React, { useEffect, useState } from 'react';
 import {
   Users,
@@ -87,6 +93,7 @@ const inputCls =
 const primaryBtn =
   'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1B8E44] hover:bg-[#147236] text-white text-xs font-bold disabled:opacity-50 disabled:cursor-not-allowed';
 
+/** User Accounts page (see file header). */
 export const AccountsPanel: React.FC<AccountsPanelProps> = ({ currentUid, currentEmail, canManage, myRole, onPasswordChanged, onTwoFactorEnrolled }) => {
   const assignable = assignableRoles(myRole);
   const isSuperAdmin = myRole === 'superadmin';
@@ -508,7 +515,7 @@ export const AccountsPanel: React.FC<AccountsPanelProps> = ({ currentUid, curren
         )}
 
         <div className="overflow-x-auto">
-          <table className="w-full text-xs">
+          <table className="w-full min-w-[680px] text-xs">
             <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wider">
               <tr>
                 <th className="text-left px-5 py-2.5 font-bold">User</th>

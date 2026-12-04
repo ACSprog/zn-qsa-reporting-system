@@ -1,3 +1,18 @@
+/**
+ * Firebase data layer: the single place where the website talks to Firebase.
+ *
+ * - Connects to Firebase (or the local emulators), or falls back to a browser-only preview mode
+ *   when no Firebase settings are present (development and automated tests).
+ * - Public form: submitSafetyReport() saves the report, the reporter's identity (Open /
+ *   Confidential only, in a separate collection) and the evidence pictures in ONE atomic batch.
+ * - Power Automate: dispatchPowerAutomateFlow() sends the case to the e-mail / Excel flow.
+ * - CMS: sign-in (password, 2FA, lockout after 5 wrong passwords), role checks, live report
+ *   lists, case updates (always together with their audit-trail entry), moves, archive
+ *   requests and permanent deletion.
+ *
+ * Security model: the browser is not trusted. firestore.rules enforces who may read and change
+ * what; the checks here only give users clear messages before the rules refuse something.
+ */
 import { initializeApp, getApps, FirebaseApp } from 'firebase/app';
 import {
   getFirestore,
@@ -45,6 +60,7 @@ import {
   ReportStatus,
   CmsRole,
   DeletionRequest,
+  ReviewRequest,
   ReclassificationRecord,
   PendingAdminAction,
   isManagerRole,
@@ -52,6 +68,10 @@ import {
 } from '../types';
 import { stripIdentityIfAnonymous, getCategoryForForm } from './idGenerator';
 import { EXCEL_TABLE_FOR_FORM, buildExcelRow } from '../config/excelMapping';
+import { logAudit, addAuditToBatch, previewAudit } from './audit';
+import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
+import { isJpegBase64 } from './evidence';
+import { APP_ENV, siteUrl } from '../config/env';
 
 /**
  * Local development against the Firebase Emulator Suite (npm run emulators).
@@ -121,6 +141,13 @@ let auth: Auth | null = null;
 if (isFirebaseConfigured) {
   try {
     app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
+    // App Check (optional, free): proves requests come from this website, not from a script
+    // hammering the database. Switched on by VITE_RECAPTCHA_SITE_KEY; then enforce it for
+    // Firestore and Authentication in the Firebase console (docs/SECURITY.md).
+    const recaptchaKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY;
+    if (recaptchaKey && !usingEmulators) {
+      initializeAppCheck(app, { provider: new ReCaptchaV3Provider(recaptchaKey), isTokenAutoRefreshEnabled: true });
+    }
     db = getFirestore(app);
     auth = getAuth(app);
     // Keep the CMS session only for this browser tab/window: closing it signs the user out
@@ -284,6 +311,11 @@ export async function submitSafetyReport(
     dateReported: new Date().toISOString().split('T')[0]
   };
 
+  // Malware protection: only clean JPEG pictures may be stored (the rules check this too)
+  if (evidenceFiles.some((f) => f.contentType !== 'image/jpeg' || !isJpegBase64(f.base64))) {
+    return { success: false, reportId, error: 'An attachment is not a valid picture. Please remove it and attach it again.' };
+  }
+
   // Strip the four identity fields from report document
   delete reportDocData.name;
   delete reportDocData.department;
@@ -427,6 +459,9 @@ export function dispatchPowerAutomateFlow(
   // Ready-made Excel row (column header -> value) so one "Add a row" step serves every form
   const excelPayload = {
     ...payload,
+    // Lets the e-mail templates link back to the right site (test or live)
+    siteUrl: siteUrl(),
+    environment: APP_ENV,
     excelTable: EXCEL_TABLE_FOR_FORM[form],
     excelRow: buildExcelRow(form, payload)
   };
@@ -565,6 +600,7 @@ export async function permanentlyDeleteReport(
     inMemoryStore.identities.delete(reportId);
     savePreviewStore();
     notifyInMemoryReportListeners();
+    await logAudit('case.deleted', 'case', reportId, `Permanently deleted ${reportId}`, { reason: reason.slice(0, 500), reportType: form });
     return { ok: true };
   }
   try {
@@ -580,9 +616,11 @@ export async function permanentlyDeleteReport(
     for (const n of ['1', '2', '3', '4', '5']) await deleteDoc(doc(db, form, reportId, 'evidence', n));
     await deleteDoc(doc(db, 'identities', reportId));
     await deleteDoc(doc(db, form, reportId));
+    await logAudit('case.deleted', 'case', reportId, `Permanently deleted ${reportId}`, { reason: reason.slice(0, 500), reportType: form });
     return { ok: true };
   } catch (e: any) {
     console.error('Permanent delete failed:', e);
+    await logAudit('case.deleted', 'case', reportId, `FAILED: permanently delete ${reportId}`, { reason: reason.slice(0, 500), error: e?.code || String(e) }, { outcome: 'failure' });
     return {
       ok: false,
       error:
@@ -593,6 +631,21 @@ export async function permanentlyDeleteReport(
   }
 }
 
+/** Why the last updateReportMetadata call failed (Firestore error code), for on-screen messages. */
+export let lastReportUpdateError: string | null = null;
+
+/** What to record in the audit trail for a case change */
+export interface CaseAudit {
+  action: string;
+  summary: string;
+  details?: Record<string, any>;
+}
+
+/**
+ * Changes a case and records it in the audit trail in ONE batch: both are saved or neither is
+ * (the security rules refuse a case change without its audit entry). A refused change is
+ * recorded too, as a failed attempt.
+ */
 export async function updateReportMetadata(
   form: FormType,
   reportId: string,
@@ -601,20 +654,28 @@ export async function updateReportMetadata(
     notes?: string;
     deleted?: boolean;
     deletionRequest?: DeletionRequest;
+    reviewRequest?: ReviewRequest;
     reclassifiedTo?: FormType | null;
     reclassification?: ReclassificationRecord;
-  }
+  },
+  audit: CaseAudit
 ): Promise<boolean> {
+  lastReportUpdateError = null;
   if (db) {
     try {
       const ref = doc(db, form, reportId);
       // null means "remove the field" (e.g. a case moved back to its original type)
       const firestoreUpdates: Record<string, any> = { ...updates };
       for (const [k, v] of Object.entries(firestoreUpdates)) if (v === null) firestoreUpdates[k] = deleteField();
-      await updateDoc(ref, firestoreUpdates);
+      const batch = writeBatch(db);
+      firestoreUpdates.auditRef = addAuditToBatch(batch, audit.action, reportId, audit.summary, audit.details);
+      batch.update(ref, firestoreUpdates);
+      await batch.commit();
       return true;
-    } catch (e) {
+    } catch (e: any) {
       console.error('Failed to update report metadata:', e);
+      lastReportUpdateError = e?.code || e?.message || 'unknown error';
+      await logAudit(audit.action, 'case', reportId, `FAILED: ${audit.summary}`, { ...audit.details, error: String(lastReportUpdateError) }, { outcome: 'failure' });
       return false;
     }
   } else {
@@ -625,15 +686,14 @@ export async function updateReportMetadata(
       inMemoryStore.reports.set(reportId, merged as BaseReportData);
       savePreviewStore();
       notifyInMemoryReportListeners();
+      previewAudit(audit.action, reportId, audit.summary, audit.details);
       return true;
     }
     return false;
   }
 }
 
-/**
- * Fetch reporter identity for a specific report
- */
+/** Reporter's name and contact details for an Open / Confidential case (Managers only; the rules refuse others). */
 export async function fetchReporterIdentity(reportId: string): Promise<ReporterIdentity | null> {
   if (db) {
     try {
@@ -722,6 +782,7 @@ function previewRoleFor(email?: string | null): CmsRole {
   return 'superadmin';
 }
 
+/** Checks whether the signed-in user may use the CMS: level, blocked, locked, 2FA needs, first-login password. */
 export async function verifyUserRoles(user: User | { uid: string; email?: string | null }): Promise<UserRoles> {
   const none: UserRoles = { isAdmin: false, isQsaAdmin: false, role: null, mustChangePassword: false, blocked: false, require2fa: false };
   if (!user) return none;
@@ -839,7 +900,11 @@ export async function requestReportDeletion(
     requestedAt: db ? serverTimestamp() : new Date().toISOString(),
     reason: trimmed.slice(0, 1000)
   };
-  const ok = await updateReportMetadata(report.form, report.reportId, { deletionRequest: request });
+  const ok = await updateReportMetadata(report.form, report.reportId, { deletionRequest: request }, {
+    action: 'case.archive-requested',
+    summary: `Asked for ${report.reportId} to be archived`,
+    details: { reason: trimmed.slice(0, 1000) }
+  });
   return ok ? { ok } : { ok, error: 'Could not send the request. You may not have permission, or a request is already pending.' };
 }
 
@@ -865,7 +930,11 @@ export async function reclassifyReport(
   };
   // Moving back to the type it was submitted as clears the override
   const reclassifiedTo = to === report.form ? null : to;
-  return updateReportMetadata(report.form, report.reportId, { reclassifiedTo, reclassification: record });
+  return updateReportMetadata(report.form, report.reportId, { reclassifiedTo, reclassification: record }, {
+    action: 'case.moved',
+    summary: `Moved ${report.reportId} from ${current} to ${to}`,
+    details: { before_reportType: current, after_reportType: to, reason: record.reason }
+  });
 }
 
 /** Manager: approve (archives the report) or reject a pending deletion request. */
@@ -883,7 +952,102 @@ export async function decideDeletionRequest(
     decidedByEmail: manager.email || '',
     decidedAt: db ? serverTimestamp() : new Date().toISOString()
   };
-  return updateReportMetadata(report.form, report.reportId, approve ? { deletionRequest: decided, deleted: true } : { deletionRequest: decided });
+  return updateReportMetadata(
+    report.form,
+    report.reportId,
+    approve ? { deletionRequest: decided, deleted: true } : { deletionRequest: decided },
+    {
+      action: approve ? 'case.archive-approved' : 'case.archive-rejected',
+      summary: `${approve ? 'Approved' : 'Rejected'} the archive request for ${report.reportId} (asked by ${current.requestedByEmail || 'unknown'})`,
+      details: { requestedBy: current.requestedByEmail || '', reason: current.reason || '' }
+    }
+  );
+}
+
+/**
+ * Officer: proposes a new status and / or QSA notes. Nothing changes on the case until a
+ * Manager or Super Admin approves it (decideReviewRequest). One pending proposal per case.
+ */
+export async function requestReviewChange(
+  report: BaseReportData,
+  proposedStatus: ReportStatus,
+  proposedNotes: string,
+  requester: { uid: string; email?: string | null }
+): Promise<{ ok: boolean; error?: string }> {
+  if (report.reviewRequest?.status === 'pending') {
+    return { ok: false, error: 'A change to this case is already waiting for approval.' };
+  }
+  const notes = proposedNotes.trim().slice(0, 20000);
+  const request: ReviewRequest = {
+    status: 'pending',
+    requestedBy: requester.uid,
+    requestedByEmail: requester.email || '',
+    requestedAt: db ? serverTimestamp() : new Date().toISOString(),
+    proposedStatus,
+    proposedNotes: notes
+  };
+  const beforeStatus = report.status || 'New';
+  const beforeNotes = report.notes || '';
+  const details: Record<string, string> = {};
+  if (beforeStatus !== proposedStatus) {
+    details.before_status = beforeStatus;
+    details.after_status = proposedStatus;
+  }
+  if (beforeNotes !== notes) {
+    details.before_notes = beforeNotes;
+    details.after_notes = notes;
+  }
+  const ok = await updateReportMetadata(report.form, report.reportId, { reviewRequest: request }, {
+    action: 'case.review-requested',
+    summary: `Proposed a change to ${report.reportId} for approval` + (beforeStatus !== proposedStatus ? ` (status ${beforeStatus} → ${proposedStatus})` : ' (notes)'),
+    details
+  });
+  return ok ? { ok } : { ok, error: 'Could not send the change for approval. You may not have permission, or one is already pending.' };
+}
+
+/** Manager / Super Admin: approves (applies) or rejects an Officer's proposed status / notes change. */
+export async function decideReviewRequest(
+  report: BaseReportData,
+  approve: boolean,
+  manager: { uid: string; email?: string | null },
+  decisionNote = ''
+): Promise<boolean> {
+  const current = report.reviewRequest;
+  if (!current || current.status !== 'pending') return false;
+  const decided: ReviewRequest = {
+    ...current,
+    status: approve ? 'approved' : 'rejected',
+    decidedBy: manager.uid,
+    decidedByEmail: manager.email || '',
+    decidedAt: db ? serverTimestamp() : new Date().toISOString(),
+    ...(decisionNote.trim() ? { decisionNote: decisionNote.trim().slice(0, 1000) } : {})
+  };
+  const beforeStatus = report.status || 'New';
+  const beforeNotes = report.notes || '';
+  const details: Record<string, string> = { requestedBy: current.requestedByEmail || '' };
+  if (approve) {
+    if (beforeStatus !== current.proposedStatus) {
+      details.before_status = beforeStatus;
+      details.after_status = current.proposedStatus;
+    }
+    if (beforeNotes !== current.proposedNotes) {
+      details.before_notes = beforeNotes;
+      details.after_notes = current.proposedNotes;
+    }
+  }
+  if (decisionNote.trim()) details.comment = decisionNote.trim().slice(0, 1000);
+  return updateReportMetadata(
+    report.form,
+    report.reportId,
+    approve
+      ? { reviewRequest: decided, status: current.proposedStatus, notes: current.proposedNotes }
+      : { reviewRequest: decided },
+    {
+      action: approve ? 'case.review-approved' : 'case.review-rejected',
+      summary: `${approve ? 'Approved' : 'Rejected'} the change proposed for ${report.reportId} by ${current.requestedByEmail || 'an Officer'}`,
+      details
+    }
+  );
 }
 
 // In-memory mock session handlers for local preview mode
@@ -1110,6 +1274,7 @@ export async function completeMfaSignIn(
   }
 }
 
+/** Sends a password reset e-mail (branded e-mail link first, Firebase's standard reset as fallback). */
 export async function sendResetPasswordEmail(
   email: string
 ): Promise<{ success: boolean; error?: string }> {
@@ -1133,6 +1298,7 @@ export async function sendResetPasswordEmail(
   }
 }
 
+/** Signs the user out of the CMS. */
 export async function signOutUser(): Promise<void> {
   if (auth) {
     await fbSignOut(auth);
@@ -1142,6 +1308,7 @@ export async function signOutUser(): Promise<void> {
   }
 }
 
+/** Calls back whenever the signed-in user changes; returns the unsubscribe function. */
 export function subscribeToAuthState(callback: (user: User | null) => void): () => void {
   if (auth) {
     return onAuthStateChanged(auth, callback);
@@ -1153,4 +1320,10 @@ export function subscribeToAuthState(callback: (user: User | null) => void): () 
     const idx = mockAuthListeners.indexOf(callback);
     if (idx !== -1) mockAuthListeners.splice(idx, 1);
   };
+}
+
+/** Who is signed in right now (Firebase user, or the preview mock). Used by the audit trail. */
+export function currentActor(): { uid: string; email: string } | null {
+  const u: any = auth ? auth.currentUser : mockUser;
+  return u ? { uid: u.uid, email: u.email || '' } : null;
 }

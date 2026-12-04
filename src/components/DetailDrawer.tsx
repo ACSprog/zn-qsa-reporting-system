@@ -1,3 +1,9 @@
+/**
+ * Case panel in the CMS: everything about one case (answers, evidence pictures, reporter identity
+ * for Managers), the QSA review (status and notes), case history (audit trail), the case audit
+ * pack, moving the case to another type, archive requests and decisions, Excel sync and
+ * permanent deletion.
+ */
 import React, { useEffect, useState } from 'react';
 import {
   X,
@@ -21,7 +27,9 @@ import {
   Eye,
   RefreshCw,
   Trash2,
-  XCircle
+  XCircle,
+  History,
+  FileDown
 } from 'lucide-react';
 import {
   BaseReportData,
@@ -37,15 +45,21 @@ import {
   fetchReportEvidence,
   fetchReporterIdentity,
   updateReportMetadata,
+  lastReportUpdateError,
   requestReportDeletion,
   decideDeletionRequest,
-  reclassifyReport
+  reclassifyReport,
+  requestReviewChange,
+  decideReviewRequest
 } from '../lib/firebase';
 import { isOpenUrgent, isUsableLink, reportingLabel, effectiveForm } from '../lib/display';
 import { ACTIVE_FORMS, FormType } from '../types';
 import { triggerFileDownload } from '../lib/evidence';
 import { restoreReportToExcel } from '../lib/restoreToExcel';
 import { confirmAndDeleteCase } from '../lib/caseDeletion';
+import { AuditEntry, actionLabel, changeRows, describeChanges, fetchCaseHistory, formatAuditTime, logAudit } from '../lib/audit';
+import { openCasePack } from '../lib/casePack';
+import { ROLE_INFO } from '../lib/accounts';
 
 interface DetailDrawerProps {
   report: BaseReportData | null;
@@ -63,6 +77,7 @@ function formatWhen(v: any): string {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleString();
 }
 
+/** Case panel (see file header). Closes with the X button or the Esc key. */
 export const DetailDrawer: React.FC<DetailDrawerProps> = ({
   report,
   onClose,
@@ -73,6 +88,10 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
 }) => {
   const isManager = isManagerRole(role);
   const canEdit = isManager || role === 'officer';
+  /** Officers' status / notes changes go to a Manager or Super Admin for approval */
+  const needsApproval = role === 'officer';
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const [reviewMsg, setReviewMsg] = useState<string | null>(null);
 
   const [showDeleteForm, setShowDeleteForm] = useState<boolean>(false);
   const [deleteReason, setDeleteReason] = useState<string>('');
@@ -92,10 +111,17 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
   const [identityRestricted, setIdentityRestricted] = useState<boolean>(false);
   const [loadingIdentity, setLoadingIdentity] = useState<boolean>(false);
 
+  // Case history (audit trail): Managers and Super Admins
+  const [history, setHistory] = useState<AuditEntry[] | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [packBusy, setPackBusy] = useState(false);
+
   const [currentStatus, setCurrentStatus] = useState<ReportStatus>('New');
   const [currentNotes, setCurrentNotes] = useState<string>('');
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [saveSuccess, setSaveSuccess] = useState<boolean>(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const [previewImage, setPreviewImage] = useState<ProcessedEvidenceFile | null>(null);
 
@@ -103,12 +129,19 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
   const [caseIdCopied, setCaseIdCopied] = useState<boolean>(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
 
+  // Reset the drawer only when a DIFFERENT case is opened. Live updates to the same case
+  // (someone else's change, or our own save) must not wipe what is being typed or the "Saved" tick.
+  const reportKey = report ? `${report.form}/${report.reportId}` : '';
   useEffect(() => {
     if (!report) return;
 
     setCurrentStatus(report.status || 'New');
     setCurrentNotes(report.notes || '');
     setSaveSuccess(false);
+    setSaveError(null);
+    setHistory(null);
+    setHistoryError(null);
+    setHistoryOpen(false);
     setSyncMessage(null);
     setShowDeleteForm(false);
     setDeleteReason('');
@@ -137,6 +170,9 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
       fetchReporterIdentity(report.reportId)
         .then((id) => {
           if (id) {
+            logAudit('case.identity-viewed', 'case', report.reportId, `Viewed the reporter identity of ${report.reportId} (${reportingLabel(report.reporting)})`, {
+              reportingMode: reportingLabel(report.reporting)
+            });
             setIdentity(id);
             setIdentityRestricted(false);
           } else {
@@ -148,7 +184,19 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
         })
         .finally(() => setLoadingIdentity(false));
     }
-  }, [report, isQsaAdmin]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reportKey, isQsaAdmin]);
+
+  // Esc closes the case panel (unless an enlarged picture is open, which Esc closes first)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (previewImage) setPreviewImage(null);
+      else onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [previewImage, onClose]);
 
   if (!report) return null;
 
@@ -158,15 +206,60 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
   const handleSaveStatusAndNotes = async () => {
     setIsSaving(true);
     setSaveSuccess(false);
+    setSaveError(null);
     try {
-      const ok = await updateReportMetadata(report.form, report.reportId, {
-        status: currentStatus,
-        notes: currentNotes
-      });
+      const beforeStatus = report.status || 'New';
+      const beforeNotes = report.notes || '';
+      const afterNotes = currentNotes.trim();
+      if (beforeStatus === currentStatus && beforeNotes === afterNotes) {
+        if (needsApproval) setSaveError('Nothing has changed: change the status or the notes first.');
+        else {
+          setSaveSuccess(true);
+          setTimeout(() => setSaveSuccess(false), 4000);
+        }
+        return;
+      }
+      // Officers: the change is sent to a Manager / Super Admin for approval
+      if (needsApproval) {
+        if (!currentUser) return;
+        const res = await requestReviewChange(report, currentStatus, afterNotes, currentUser);
+        if (res.ok) {
+          setSaveSuccess(true);
+          setTimeout(() => setSaveSuccess(false), 4000);
+        } else setSaveError(res.error || 'Could not send the change for approval.');
+        return;
+      }
+      const details: Record<string, string> = {};
+      if (beforeStatus !== currentStatus) {
+        details.before_status = beforeStatus;
+        details.after_status = currentStatus;
+      }
+      if (beforeNotes !== afterNotes) {
+        details.before_notes = beforeNotes;
+        details.after_notes = afterNotes;
+      }
+      const ok = await updateReportMetadata(
+        report.form,
+        report.reportId,
+        { status: currentStatus, notes: afterNotes },
+        {
+          action: 'case.review',
+          summary:
+            beforeStatus !== currentStatus
+              ? `Status of ${report.reportId}: ${beforeStatus} → ${currentStatus}${beforeNotes !== afterNotes ? ' (notes edited)' : ''}`
+              : `Edited QSA notes on ${report.reportId}`,
+          details
+        }
+      );
       if (ok) {
         setSaveSuccess(true);
-        onReportUpdated();
-        setTimeout(() => setSaveSuccess(false), 3000);
+        setTimeout(() => setSaveSuccess(false), 4000);
+      } else {
+        setSaveError(
+          lastReportUpdateError === 'permission-denied'
+            ? 'Not saved: permission denied. Your session may have expired or need the 2FA code. Sign out, sign in again and retry.'
+            : `Not saved (${lastReportUpdateError || 'unknown error'}). Check your connection and try again.`
+        );
       }
     } finally {
       setIsSaving(false);
@@ -174,8 +267,13 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
   };
 
   const handleSyncToExcel = async () => {
+    const moved = report.reclassifiedTo && report.reclassifiedTo !== report.form;
     const confirmed = window.confirm(
-      `Re-send ${report.reportId} to Excel and SharePoint?\n\nIf this case is already in Excel it gets a second row, so only do this when its row is missing.`
+      `Re-send ${report.reportId} to Excel and SharePoint?\n\n` +
+        (moved
+          ? `This case was moved, so it goes to the ${FORMS_META[effectiveForm(report)].title} sheet. Delete its old row from the ${FORMS_META[report.form].title} sheet by hand.\n\n`
+          : '') +
+        'If this case is already on that sheet it gets a second row, so only do this when its row is missing.'
     );
     if (!confirmed) return;
     setIsSyncing(true);
@@ -223,9 +321,16 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
       )
     )
       return;
-    const ok = await updateReportMetadata(report.form, report.reportId, {
-      deleted: nextDeleted
-    });
+    const ok = await updateReportMetadata(
+      report.form,
+      report.reportId,
+      { deleted: nextDeleted },
+      {
+        action: nextDeleted ? 'case.archived' : 'case.restored',
+        summary: `${nextDeleted ? 'Archived' : 'Restored'} ${report.reportId}`,
+        details: { before_archived: report.deleted ? 'Yes' : 'No', after_archived: nextDeleted ? 'Yes' : 'No' }
+      }
+    );
     if (ok) {
       onReportUpdated();
       onClose();
@@ -294,6 +399,65 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
     }
   };
 
+  const pendingReview = report.reviewRequest?.status === 'pending' ? report.reviewRequest : null;
+  const lastReviewDecision =
+    !pendingReview && report.reviewRequest && report.reviewRequest.requestedBy === currentUser?.uid ? report.reviewRequest : null;
+
+  const handleDecideReview = async (approve: boolean) => {
+    if (!currentUser || !pendingReview) return;
+    let note = '';
+    if (!approve) {
+      const answer = window.prompt('Reject the proposed change. Reason (the Officer will see it):', '');
+      if (answer === null) return;
+      note = answer;
+    }
+    setReviewBusy(true);
+    setReviewMsg(null);
+    try {
+      const ok = await decideReviewRequest(report, approve, currentUser, note);
+      if (ok) {
+        if (approve) {
+          setCurrentStatus(pendingReview.proposedStatus);
+          setCurrentNotes(pendingReview.proposedNotes);
+        }
+        onReportUpdated();
+      } else setReviewMsg('Could not save the decision. Reload and try again.');
+    } finally {
+      setReviewBusy(false);
+    }
+  };
+
+  const loadHistory = async () => {
+    setHistoryError(null);
+    try {
+      setHistory(await fetchCaseHistory(report.reportId));
+    } catch (e: any) {
+      setHistoryError(
+        e?.code === 'permission-denied'
+          ? 'Permission denied: the latest security rules are not published yet.'
+          : e?.message || 'Could not load the history.'
+      );
+    }
+  };
+
+  const toggleHistory = () => {
+    const next = !historyOpen;
+    setHistoryOpen(next);
+    if (next) loadHistory();
+  };
+
+  const handleCasePack = async () => {
+    setPackBusy(true);
+    try {
+      await openCasePack(report, role ? ROLE_INFO[role]?.label || role : '');
+      if (historyOpen) loadHistory();
+    } catch (e: any) {
+      setHistoryError(e?.message || 'Could not build the audit pack.');
+    } finally {
+      setPackBusy(false);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 overflow-hidden bg-slate-900/60 backdrop-blur-xs flex justify-end">
       <div className="w-full max-w-2xl bg-white h-full shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-right duration-200">
@@ -322,6 +486,8 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
 
           <button
             onClick={onClose}
+            aria-label="Close case"
+            title="Close (Esc)"
             className="p-2 text-emerald-200 hover:text-white rounded-lg hover:bg-[#14522a] transition-colors"
           >
             <X className="w-5 h-5" />
@@ -500,10 +666,76 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
               </h3>
               {saveSuccess && (
                 <span className="text-xs font-semibold text-emerald-600 flex items-center gap-1">
-                  <CheckCircle className="w-3.5 h-3.5" /> Saved
+                  <CheckCircle className="w-3.5 h-3.5" /> {needsApproval ? 'Sent for approval' : 'Saved'}
                 </span>
               )}
             </div>
+
+            {/* A proposed change waiting for approval */}
+            {pendingReview && (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 space-y-2 text-xs text-amber-950">
+                <p className="font-bold flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5" /> Change waiting for approval
+                </p>
+                <p>
+                  Proposed by <strong>{pendingReview.requestedByEmail || 'an Officer'}</strong>
+                  {formatWhen(pendingReview.requestedAt) && <> on {formatWhen(pendingReview.requestedAt)}</>}
+                </p>
+                <div className="grid grid-cols-[auto_1fr_1fr] gap-x-3 gap-y-1 bg-white/80 border border-amber-200 rounded-lg p-2.5">
+                  <span />
+                  <span className="font-bold text-slate-500 uppercase text-[10px]">Now</span>
+                  <span className="font-bold text-slate-500 uppercase text-[10px]">Proposed</span>
+                  <span className="font-semibold">Status</span>
+                  <span>{report.status || 'New'}</span>
+                  <span className={pendingReview.proposedStatus !== (report.status || 'New') ? 'font-bold text-emerald-800' : ''}>{pendingReview.proposedStatus}</span>
+                  <span className="font-semibold">Notes</span>
+                  <span className="whitespace-pre-wrap break-words">{report.notes || '(none)'}</span>
+                  <span className={`whitespace-pre-wrap break-words ${pendingReview.proposedNotes !== (report.notes || '') ? 'font-bold text-emerald-800' : ''}`}>
+                    {pendingReview.proposedNotes || '(none)'}
+                  </span>
+                </div>
+                {isManager ? (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={reviewBusy}
+                      onClick={() => handleDecideReview(true)}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      {reviewBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle className="w-3.5 h-3.5" />}
+                      Approve &amp; apply
+                    </button>
+                    <button
+                      type="button"
+                      disabled={reviewBusy}
+                      onClick={() => handleDecideReview(false)}
+                      className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      <XCircle className="w-3.5 h-3.5" /> Reject
+                    </button>
+                    {reviewMsg && <span className="text-rose-700 font-semibold">{reviewMsg}</span>}
+                  </div>
+                ) : (
+                  <p className="text-amber-800">A Manager or Super Admin will approve or reject it. You can't propose another change until then.</p>
+                )}
+              </div>
+            )}
+
+            {/* The Officer's last proposal was decided */}
+            {needsApproval && lastReviewDecision && (
+              <p
+                className={`rounded-lg border px-3 py-2 text-xs ${
+                  lastReviewDecision.status === 'approved'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                    : 'border-rose-200 bg-rose-50 text-rose-900'
+                }`}
+              >
+                Your last proposed change was <strong>{lastReviewDecision.status}</strong>
+                {lastReviewDecision.decidedByEmail && <> by {lastReviewDecision.decidedByEmail}</>}
+                {formatWhen(lastReviewDecision.decidedAt) && <> on {formatWhen(lastReviewDecision.decidedAt)}</>}
+                {lastReviewDecision.decisionNote && <>: “{lastReviewDecision.decisionNote}”</>}.
+              </p>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -512,7 +744,7 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
                 </label>
                 <select
                   value={currentStatus}
-                  disabled={!canEdit}
+                  disabled={!canEdit || (needsApproval && !!pendingReview)}
                   onChange={(e) => setCurrentStatus(e.target.value as ReportStatus)}
                   className="disabled:opacity-70 disabled:cursor-not-allowed w-full text-sm font-semibold bg-white border border-slate-300 rounded-lg px-3 py-1.5 focus:ring-2 focus:ring-emerald-500"
                 >
@@ -528,12 +760,20 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
                 {canEdit ? (
                 <button
                   type="button"
-                  disabled={isSaving}
+                  disabled={isSaving || (needsApproval && !!pendingReview)}
                   onClick={handleSaveStatusAndNotes}
                   className="w-full px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm flex items-center justify-center gap-1.5 disabled:opacity-50"
                 >
                   {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                  <span>Save Review Updates</span>
+                  <span>
+                    {needsApproval
+                      ? saveSuccess
+                        ? 'Sent for approval ✓'
+                        : 'Submit for approval'
+                      : saveSuccess
+                        ? 'Saved ✓'
+                        : 'Save Review Updates'}
+                  </span>
                 </button>
                 ) : (
                   <span className="text-[11px] text-slate-500 flex items-center gap-1.5 pb-2">
@@ -549,14 +789,82 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
               </label>
               <textarea
                 rows={2}
-                readOnly={!canEdit}
+                readOnly={!canEdit || (needsApproval && !!pendingReview)}
                 value={currentNotes}
                 onChange={(e) => setCurrentNotes(e.target.value)}
                 placeholder="Enter investigation notes, assigned action items or safety board references..."
                 className="w-full text-xs bg-white border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-500"
               />
+              {saveError && (
+                <p className="mt-1.5 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5">
+                  {saveError}
+                </p>
+              )}
             </div>
           </div>
+
+          {/* Case history (audit trail) and audit pack: Managers and Super Admins */}
+          {isManager && (
+            <div className="border border-slate-200 rounded-xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button type="button" onClick={toggleHistory} className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                  <History className="w-4 h-4 text-slate-500" />
+                  Case history (audit trail) {historyOpen ? '▾' : '▸'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCasePack}
+                  disabled={packBusy}
+                  className="px-3 py-1.5 rounded-lg bg-[#0d3b1f] hover:bg-[#164a27] text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
+                  title="Everything about this case, ready to print or save as PDF for an auditor"
+                >
+                  {packBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileDown className="w-3.5 h-3.5" />}
+                  Case audit pack (PDF)
+                </button>
+              </div>
+              {historyOpen && (
+                <div className="space-y-2">
+                  {historyError && <p className="text-xs text-rose-700">{historyError}</p>}
+                  {!history && !historyError && (
+                    <p className="text-xs text-slate-500 flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading…</p>
+                  )}
+                  {history && (
+                    <ol className="relative border-l-2 border-emerald-200 ml-1.5 space-y-2.5">
+                      <li className="pl-3">
+                        <div className="text-[11px] text-slate-500">{report.createdAt ? formatAuditTime(typeof report.createdAt?.toDate === 'function' ? report.createdAt.toDate() : new Date(report.createdAt)) : ''}</div>
+                        <div className="text-xs font-semibold text-slate-800">Report submitted ({reportingLabel(report.reporting)})</div>
+                      </li>
+                      {history.map((e) => {
+                        const ch = describeChanges(e.details);
+                        return (
+                          <li key={e.id} className="pl-3">
+                            <div className="text-[11px] text-slate-500">
+                              {formatAuditTime(e.at)} · {e.actorEmail}
+                              {e.actorRole ? ` (${e.actorRole})` : ''}
+                              {e.outcome === 'failure' && <span className="ml-1.5 text-rose-700 font-bold">FAILED</span>}
+                            </div>
+                            <div className="text-xs font-semibold text-slate-800">{actionLabel(e.action)}</div>
+                            {changeRows(e.details).map((c) => (
+                              <div key={c.field} className="text-[11px] text-slate-600 whitespace-pre-wrap">
+                                <span className="font-semibold">{c.field}:</span>{' '}
+                                {c.before && <span className="text-rose-700/80 line-through decoration-rose-400/60">{c.before}</span>}
+                                {c.before && c.after && ' → '}
+                                <span className="text-emerald-800">{c.after}</span>
+                              </div>
+                            ))}
+                            {ch.other && <div className="text-[11px] text-slate-500 whitespace-pre-wrap">{ch.other}</div>}
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )}
+                  {history && history.length === 0 && (
+                    <p className="text-[11px] text-slate-500">No CMS actions recorded on this case yet (the audit trail records actions from its introduction onwards).</p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Reporter Identity (Access Controlled) */}
           <div className="border border-slate-200 rounded-xl p-4 space-y-2">
@@ -672,6 +980,11 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
                             {file.name}
                           </p>
                           <p className="text-[10px] text-slate-500">{sizeKb} KB</p>
+                          {isPdf && (
+                            <p className="text-[10px] font-semibold text-amber-700" title="Uploaded before attachments were converted to pictures">
+                              Older PDF upload: open only with Defender on and an up-to-date PDF reader
+                            </p>
+                          )}
                         </div>
                       </div>
 

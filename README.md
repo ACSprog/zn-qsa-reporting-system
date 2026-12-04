@@ -17,8 +17,8 @@ Built with **React + TypeScript + Vite + Tailwind CSS**, integrating with **Fire
     - Safety Concern Form: `/concern`
   - **QSA Owner Portal (`/admin`):** Fully isolated administrative portal accessed strictly by authenticated safety managers and inspectors for investigation, risk assessment, archive management, and Excel/SharePoint re-sync through Power Automate.
 - **Firebase Spark Plan Compliance:** No Firebase Cloud Functions and no Firebase Cloud Storage (`firebase/storage`, buckets). Evidence attachments are processed client-side, stored as sanitized base64 chunks (<600 KB) in a Firestore subcollection, and mirrored into SharePoint Online via Power Automate HTTP webhooks.
-- **Client-Side Sanitization:** Images are decoded, normalized for rotation, stripped of all EXIF/GPS/device metadata via canvas redraw, resized to ≤1600 px, iteratively compressed to ≤600 KB, and assigned sequential neutral names (`evidence-1.jpg`, `evidence-2.jpg`).
-- **Anonymity Protections:** Anonymous reports strictly suppress and clear the four reporter identity fields (`name`, `department`, `position`, `contact`) both in the UI and payload. PDF attachments are disabled for anonymous reports to prevent author metadata leakage. No IP addresses or device fingerprints are recorded.
+- **Client-Side Sanitization (malware protection):** Every attachment becomes a clean JPEG picture in the browser: photos are decoded, rotated, stripped of all EXIF/GPS/device metadata via canvas redraw; PDFs are drawn page by page with PDF.js (no scripts run) and only the page pictures are kept. Pictures are ≤1600 px and ≤600 KB, with neutral names (`evidence-1.jpg`, …). The database rules accept only data with a real JPEG signature (see docs/SECURITY.md).
+- **Anonymity Protections:** Anonymous reports strictly suppress and clear the four reporter identity fields (`name`, `department`, `position`, `contact`) both in the UI and payload. PDFs are converted to pictures, so no document author details are kept. No IP addresses or device fingerprints are recorded.
 - **Master Firestore Transaction:** All report submissions execute as an atomic `writeBatch` in Firestore.
 - **Non-blocking Power Automate Dispatch:** Submissions POST payload JSON to Power Automate with `mode: 'no-cors'` without blocking user confirmation.
 - **Bi-directional Reconciliation:** Built-in **Sync to Excel** (through the same Power Automate flow) allows safety managers to restore deleted rows and evidence files to Excel and SharePoint from the Firestore master.
@@ -91,8 +91,8 @@ Each CMS user has one of four levels (stored as `role` on `admins/{uid}`):
 | Level | Can |
 |---|---|
 | **Viewer** | View reports and attachments |
-| **Officer** | Also update status and notes, and **request deletion** of a report (with a reason) |
-| **Manager** | Also **approve or reject deletion requests**, archive/restore reports, see reporter identities, and add / change / block / remove **Viewers and Officers** |
+| **Officer** | Also **propose** status and notes changes and **request deletion** of a report (with a reason); a Manager or Super Admin approves each on the **Approvals** page |
+| **Manager** | Also **approve or reject Officers' proposed changes and deletion requests**, archive/restore reports, see reporter identities, and add / change / block / remove **Viewers and Officers** |
 | **Super Admin** | Everything, including creating, promoting, blocking and removing **Managers and Super Admins** |
 
 Nobody can change, block or remove their own account. `npm run setup:firebase` makes the given login a Super Admin. Older setups' `qsaAdmins` members are treated as Managers until a Super Admin changes them; `admins` docs without a role are Officers.
@@ -146,16 +146,33 @@ npm run setup:firebase -- --email you@zambiaairways.co.zm --action-url https://z
 - **Announcements:** Super Admins manage them under **CMS Configuration** (e.g. scheduled maintenance). Several can be live at once: the banner at the top of every page (public forms included) slides through them, most important first, each in its colour (Critical red, Maintenance orange, Notice black, Information green), with optional "show from" / "show until" times.
 - **Case-number email:** reporters can optionally enter an email address to receive their case number (Power Automate flow `VITE_FLOW_URL_RECEIPTS`, see `docs/POWER_AUTOMATE.md` section 6). The address is never stored with the report.
 
-### Production Build & Firebase Deployment
-```bash
-# Build production bundle
-npm run build
+### Production Build & Firebase Deployment (TEST and LIVE)
 
-# Deploy Hosting and Firestore Security Rules to Firebase
-firebase deploy --only hosting,firestore:rules
+The system has two separate environments (see [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md)).
+Settings live in `.env.test` / `.env.live` on your PC (copy from the `.example` files).
+
+```bash
+npm run deploy:test    # checks settings, runs tests, builds, publishes rules + site to TEST
+npm run deploy:live    # same for LIVE; only from a clean main, asks you to type DEPLOY LIVE
 ```
 
+Going live for the first time: [docs/GO_LIVE.md](docs/GO_LIVE.md).
+Backups: [docs/BACKUP_AND_RESTORE.md](docs/BACKUP_AND_RESTORE.md) (`npm run backup -- --project live`).
+
 ---
+
+### Audit trail
+
+Every CMS action is recorded in the append-only `auditLog` collection (who, when in server UTC,
+what changed before/after, outcome, device). Super Admins have an **Audit Log** page with filters,
+Excel export and review sign-off; Managers see each case's history and can export a **case audit
+pack** (PDF). Case changes are refused by the security rules unless their audit entry is saved with
+them, so publish the rules and the site together:
+
+    firebase deploy --only firestore:rules,hosting --project zn-qsa-reporting-system-test
+
+See [docs/AUDIT_TRAIL.md](docs/AUDIT_TRAIL.md) for the ISO/IEC 27001 control mapping, review
+procedure and how to answer audit queries.
 
 ## 3. Firebase Setup (Spark Plan)
 
@@ -193,35 +210,19 @@ The flow must implement the `restore` handling described in `docs/POWER_AUTOMATE
 
 ---
 
-## 5. Testing Checklist
+## 5. Testing
 
-Use this checklist to verify production readiness:
+Automated (all run in GitHub Actions on every change; see [docs/SECURITY.md](docs/SECURITY.md)):
 
-- [ ] **Reporting Modes:**
-  - Submit a **Named** report: verify reporter name, department, position, and contact are stored in `identities/{reportId}`.
-  - Submit a **Confidential** report: verify identity is stored in `identities/{reportId}` and inaccessible to non-QSA admins.
-  - Submit an **Anonymous** report: verify that selecting "Anonymous" immediately clears and hides the four identity fields, no `identities/{reportId}` document is created, and the Excel row leaves identity cells completely blank.
-- [ ] **Evidence Upload Limits:**
-  - Attach 1 photo: confirms successful compression and neutral name (`evidence-1.jpg`).
-  - Attach 5 photos: verifies maximum limit accepted.
-  - Attempt to attach a 6th file: confirms error message stating maximum 5 files exceeded.
-- [ ] **Image Compression & EXIF Stripping:**
-  - Upload a high-resolution smartphone camera photo (>5 MB with GPS enabled).
-  - Verify client-side compression reduces size to ≤600 KB and longest dimension to ≤1600 px.
-  - Verify that camera EXIF and GPS geolocation metadata are completely stripped.
-- [ ] **Anonymous PDF Refusal:**
-  - Select "Anonymous" and attempt to upload a PDF file.
-  - Confirm the system rejects the PDF with a notification explaining author metadata risk.
-- [ ] **Power Automate Integration:**
-  - Verify that submitting a report fires the HTTP webhook without blocking the user confirmation screen.
-  - Check that the row appears in Excel (`tblHazard`, `tblIncident`, `tblAccident`, or `tblConcern`).
-  - Check that evidence files are written to SharePoint `/Safety Evidence/{reportId}`.
-  - Check notification email delivery to the routed safety recipient.
-- [ ] **Reconciliation & Sync to Excel:**
-  - Delete a test row from Excel and remove the SharePoint evidence folder.
-  - Open `/admin`, open that report, and click **Sync to Excel**.
-  - Wait a minute: verify the row and the evidence files are restored, with no new email notification.
-  - Click **Sync to Excel** again: verify nothing is duplicated.
+| Command | What it checks |
+|---|---|
+| `npm test` | 50 unit tests: CSV formula-injection protection, file signatures, case numbers, form and Excel mapping, audit helpers, audit-pack escaping, backup/restore, deploy safety checks |
+| `npm run test:rules` | 34 Firestore security-rules tests on the emulator (needs Java and the Firebase CLI) |
+| `npm run test:e2e` | Chrome end-to-end: report with photo + malicious PDF + disguised .exe, CMS sign-in, review, case history, audit pack, CSV export, Audit Log export |
+| `npm run test:csp` | Builds the site and checks it works under the Content Security Policy |
+| `npm run typecheck` | TypeScript |
+
+Manual checks before go-live are in [docs/GO_LIVE.md](docs/GO_LIVE.md).
 
 ### Deleting cases
 - **Archive** (Managers and Super Admins) hides a case but keeps it; it can be restored. Officers can request it.

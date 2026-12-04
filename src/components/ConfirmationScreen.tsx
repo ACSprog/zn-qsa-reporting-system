@@ -1,3 +1,7 @@
+/**
+ * Shown after a report is submitted: the case number, what happens next, and (for Open /
+ * Confidential reports) whether the case number was e-mailed.
+ */
 import React, { useState } from 'react';
 import {
   CheckCircle2,
@@ -23,6 +27,7 @@ interface ConfirmationScreenProps {
   onGoHome: () => void;
 }
 
+/** Confirmation after submitting a report (see file header). */
 export const ConfirmationScreen: React.FC<ConfirmationScreenProps> = ({
   reportId,
   reporting,
