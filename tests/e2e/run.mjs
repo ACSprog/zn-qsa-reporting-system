@@ -102,12 +102,11 @@ async function main() {
       d.dismiss();
     });
 
-    await check('home page shows the three report types and the TEST strip', async () => {
+    await check('home page shows the three report types and the QSA contact', async () => {
       await page.goto(URL);
       await page.waitForSelector('text=Hazard');
       const body = await page.locator('body').innerText();
       assert(/Accident \/ Incident/.test(body) && /Safety Concern/.test(body), 'report types missing');
-      assert(body.includes('TEST SYSTEM'), 'TEST strip missing');
       assert(body.includes('qsa@zambiaairways.co.zm'), 'QSA contact missing');
     });
 

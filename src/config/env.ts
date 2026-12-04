@@ -11,8 +11,8 @@ export type AppEnvironment = 'test' | 'live';
 export const APP_ENV: AppEnvironment = import.meta.env.VITE_APP_ENV === 'live' ? 'live' : 'test';
 export const IS_LIVE = APP_ENV === 'live';
 
-/** Name shown in authenticator apps, so test and live codes are never confused on a phone */
-export const AUTHENTICATOR_ISSUER = IS_LIVE ? 'Zambia Airways QSA' : 'Zambia Airways QSA (Test)';
+/** Name shown in authenticator apps (the same on every site, as before) */
+export const AUTHENTICATOR_ISSUER = 'Zambia Airways QSA';
 
 /** Public address of the live system (used in documentation and as a fallback for links) */
 export const LIVE_SITE_URL = 'https://qsareport.zambia-airways.com';
