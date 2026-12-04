@@ -11,7 +11,6 @@ The system runs as two completely separate copies. They share the code, nothing 
 | `.firebaserc` alias | `test` | `live` |
 | Database, users, audit log | Its own | Its own, starts empty |
 | Power Automate flows and token | Test flows, test Excel | Live flows, live Excel, a **new** token |
-| Look | Orange "TEST SYSTEM" strip on every page; authenticator entry "Zambia Airways QSA (Test)" | No strip; authenticator entry "Zambia Airways QSA" |
 
 Because the databases are separate, nothing done on TEST (cases, users, audit entries) can
 appear on LIVE.

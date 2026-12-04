@@ -44,6 +44,24 @@ export interface ReclassificationRecord {
   reason?: string;
 }
 
+/**
+ * An Officer's proposed change to a case's status and QSA notes. Officers can't change these
+ * directly: a Manager or Super Admin approves (the change is applied) or rejects it.
+ */
+export interface ReviewRequest {
+  status: 'pending' | 'approved' | 'rejected';
+  requestedBy: string;
+  requestedByEmail: string;
+  requestedAt: any;
+  proposedStatus: ReportStatus;
+  proposedNotes: string;
+  decidedBy?: string;
+  decidedByEmail?: string;
+  decidedAt?: any;
+  /** Manager's comment, e.g. why it was rejected */
+  decisionNote?: string;
+}
+
 export interface DeletionRequest {
   status: 'pending' | 'approved' | 'rejected';
   requestedBy: string;
@@ -94,6 +112,8 @@ export interface BaseReportData {
   evidenceCount: number;
   evidenceFolder: string;
   deletionRequest?: DeletionRequest;
+  /** Officer's status / notes change waiting for (or decided by) a Manager */
+  reviewRequest?: ReviewRequest;
   /** Set by a Manager when the case was submitted under the wrong report type (number unchanged) */
   reclassifiedTo?: FormType;
   reclassification?: ReclassificationRecord;

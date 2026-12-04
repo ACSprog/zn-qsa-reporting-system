@@ -48,7 +48,9 @@ import {
   lastReportUpdateError,
   requestReportDeletion,
   decideDeletionRequest,
-  reclassifyReport
+  reclassifyReport,
+  requestReviewChange,
+  decideReviewRequest
 } from '../lib/firebase';
 import { isOpenUrgent, isUsableLink, reportingLabel, effectiveForm } from '../lib/display';
 import { ACTIVE_FORMS, FormType } from '../types';
@@ -86,6 +88,10 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
 }) => {
   const isManager = isManagerRole(role);
   const canEdit = isManager || role === 'officer';
+  /** Officers' status / notes changes go to a Manager or Super Admin for approval */
+  const needsApproval = role === 'officer';
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const [reviewMsg, setReviewMsg] = useState<string | null>(null);
 
   const [showDeleteForm, setShowDeleteForm] = useState<boolean>(false);
   const [deleteReason, setDeleteReason] = useState<string>('');
@@ -120,6 +126,7 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
   const [previewImage, setPreviewImage] = useState<ProcessedEvidenceFile | null>(null);
 
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const [caseIdCopied, setCaseIdCopied] = useState<boolean>(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
 
   // Reset the drawer only when a DIFFERENT case is opened. Live updates to the same case
@@ -205,8 +212,21 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
       const beforeNotes = report.notes || '';
       const afterNotes = currentNotes.trim();
       if (beforeStatus === currentStatus && beforeNotes === afterNotes) {
-        setSaveSuccess(true);
-        setTimeout(() => setSaveSuccess(false), 4000);
+        if (needsApproval) setSaveError('Nothing has changed: change the status or the notes first.');
+        else {
+          setSaveSuccess(true);
+          setTimeout(() => setSaveSuccess(false), 4000);
+        }
+        return;
+      }
+      // Officers: the change is sent to a Manager / Super Admin for approval
+      if (needsApproval) {
+        if (!currentUser) return;
+        const res = await requestReviewChange(report, currentStatus, afterNotes, currentUser);
+        if (res.ok) {
+          setSaveSuccess(true);
+          setTimeout(() => setSaveSuccess(false), 4000);
+        } else setSaveError(res.error || 'Could not send the change for approval.');
         return;
       }
       const details: Record<string, string> = {};
@@ -379,6 +399,34 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
     }
   };
 
+  const pendingReview = report.reviewRequest?.status === 'pending' ? report.reviewRequest : null;
+  const lastReviewDecision =
+    !pendingReview && report.reviewRequest && report.reviewRequest.requestedBy === currentUser?.uid ? report.reviewRequest : null;
+
+  const handleDecideReview = async (approve: boolean) => {
+    if (!currentUser || !pendingReview) return;
+    let note = '';
+    if (!approve) {
+      const answer = window.prompt('Reject the proposed change. Reason (the Officer will see it):', '');
+      if (answer === null) return;
+      note = answer;
+    }
+    setReviewBusy(true);
+    setReviewMsg(null);
+    try {
+      const ok = await decideReviewRequest(report, approve, currentUser, note);
+      if (ok) {
+        if (approve) {
+          setCurrentStatus(pendingReview.proposedStatus);
+          setCurrentNotes(pendingReview.proposedNotes);
+        }
+        onReportUpdated();
+      } else setReviewMsg('Could not save the decision. Reload and try again.');
+    } finally {
+      setReviewBusy(false);
+    }
+  };
+
   const loadHistory = async () => {
     setHistoryError(null);
     try {
@@ -519,9 +567,31 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
           {/* Report type (Managers can move a case submitted under the wrong type) */}
           <div className="border border-slate-200 rounded-xl p-4 bg-white space-y-2">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="text-xs">
-                <span className="font-bold uppercase tracking-wider text-slate-500">Report type: </span>
-                <span className="font-black text-slate-900">{FORMS_META[currentType].title}</span>
+              <div className="text-xs space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-bold uppercase tracking-wider text-slate-500">Case number: </span>
+                  <span className="font-mono font-black text-slate-900 text-sm">{report.reportId}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(report.reportId).then(
+                        () => {
+                          setCaseIdCopied(true);
+                          setTimeout(() => setCaseIdCopied(false), 1500);
+                        },
+                        () => undefined
+                      );
+                    }}
+                    title="Copy the case number"
+                    className="text-[11px] font-semibold px-2 py-0.5 rounded border border-slate-300 text-slate-600 hover:bg-slate-50"
+                  >
+                    {caseIdCopied ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
+                <div>
+                  <span className="font-bold uppercase tracking-wider text-slate-500">Report type: </span>
+                  <span className="font-black text-slate-900">{FORMS_META[currentType].title}</span>
+                </div>
               </div>
               {isManager && !report.deleted && !showMoveForm && (
                 <button
@@ -596,10 +666,76 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
               </h3>
               {saveSuccess && (
                 <span className="text-xs font-semibold text-emerald-600 flex items-center gap-1">
-                  <CheckCircle className="w-3.5 h-3.5" /> Saved
+                  <CheckCircle className="w-3.5 h-3.5" /> {needsApproval ? 'Sent for approval' : 'Saved'}
                 </span>
               )}
             </div>
+
+            {/* A proposed change waiting for approval */}
+            {pendingReview && (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 space-y-2 text-xs text-amber-950">
+                <p className="font-bold flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5" /> Change waiting for approval
+                </p>
+                <p>
+                  Proposed by <strong>{pendingReview.requestedByEmail || 'an Officer'}</strong>
+                  {formatWhen(pendingReview.requestedAt) && <> on {formatWhen(pendingReview.requestedAt)}</>}
+                </p>
+                <div className="grid grid-cols-[auto_1fr_1fr] gap-x-3 gap-y-1 bg-white/80 border border-amber-200 rounded-lg p-2.5">
+                  <span />
+                  <span className="font-bold text-slate-500 uppercase text-[10px]">Now</span>
+                  <span className="font-bold text-slate-500 uppercase text-[10px]">Proposed</span>
+                  <span className="font-semibold">Status</span>
+                  <span>{report.status || 'New'}</span>
+                  <span className={pendingReview.proposedStatus !== (report.status || 'New') ? 'font-bold text-emerald-800' : ''}>{pendingReview.proposedStatus}</span>
+                  <span className="font-semibold">Notes</span>
+                  <span className="whitespace-pre-wrap break-words">{report.notes || '(none)'}</span>
+                  <span className={`whitespace-pre-wrap break-words ${pendingReview.proposedNotes !== (report.notes || '') ? 'font-bold text-emerald-800' : ''}`}>
+                    {pendingReview.proposedNotes || '(none)'}
+                  </span>
+                </div>
+                {isManager ? (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={reviewBusy}
+                      onClick={() => handleDecideReview(true)}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      {reviewBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle className="w-3.5 h-3.5" />}
+                      Approve &amp; apply
+                    </button>
+                    <button
+                      type="button"
+                      disabled={reviewBusy}
+                      onClick={() => handleDecideReview(false)}
+                      className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      <XCircle className="w-3.5 h-3.5" /> Reject
+                    </button>
+                    {reviewMsg && <span className="text-rose-700 font-semibold">{reviewMsg}</span>}
+                  </div>
+                ) : (
+                  <p className="text-amber-800">A Manager or Super Admin will approve or reject it. You can't propose another change until then.</p>
+                )}
+              </div>
+            )}
+
+            {/* The Officer's last proposal was decided */}
+            {needsApproval && lastReviewDecision && (
+              <p
+                className={`rounded-lg border px-3 py-2 text-xs ${
+                  lastReviewDecision.status === 'approved'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                    : 'border-rose-200 bg-rose-50 text-rose-900'
+                }`}
+              >
+                Your last proposed change was <strong>{lastReviewDecision.status}</strong>
+                {lastReviewDecision.decidedByEmail && <> by {lastReviewDecision.decidedByEmail}</>}
+                {formatWhen(lastReviewDecision.decidedAt) && <> on {formatWhen(lastReviewDecision.decidedAt)}</>}
+                {lastReviewDecision.decisionNote && <>: “{lastReviewDecision.decisionNote}”</>}.
+              </p>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -608,7 +744,7 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
                 </label>
                 <select
                   value={currentStatus}
-                  disabled={!canEdit}
+                  disabled={!canEdit || (needsApproval && !!pendingReview)}
                   onChange={(e) => setCurrentStatus(e.target.value as ReportStatus)}
                   className="disabled:opacity-70 disabled:cursor-not-allowed w-full text-sm font-semibold bg-white border border-slate-300 rounded-lg px-3 py-1.5 focus:ring-2 focus:ring-emerald-500"
                 >
@@ -624,12 +760,20 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
                 {canEdit ? (
                 <button
                   type="button"
-                  disabled={isSaving}
+                  disabled={isSaving || (needsApproval && !!pendingReview)}
                   onClick={handleSaveStatusAndNotes}
                   className="w-full px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm flex items-center justify-center gap-1.5 disabled:opacity-50"
                 >
                   {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                  <span>{saveSuccess ? 'Saved ✓' : 'Save Review Updates'}</span>
+                  <span>
+                    {needsApproval
+                      ? saveSuccess
+                        ? 'Sent for approval ✓'
+                        : 'Submit for approval'
+                      : saveSuccess
+                        ? 'Saved ✓'
+                        : 'Save Review Updates'}
+                  </span>
                 </button>
                 ) : (
                   <span className="text-[11px] text-slate-500 flex items-center gap-1.5 pb-2">
@@ -645,7 +789,7 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
               </label>
               <textarea
                 rows={2}
-                readOnly={!canEdit}
+                readOnly={!canEdit || (needsApproval && !!pendingReview)}
                 value={currentNotes}
                 onChange={(e) => setCurrentNotes(e.target.value)}
                 placeholder="Enter investigation notes, assigned action items or safety board references..."

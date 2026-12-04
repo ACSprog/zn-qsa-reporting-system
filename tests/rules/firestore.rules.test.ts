@@ -129,6 +129,12 @@ describe('public reporting form', () => {
     await assertFails(getDoc(doc(publicDb(), 'hazard', 'HAZ-20261202-EXIST')));
   });
 
+  it('a new report cannot carry a pre-approved status change', async () => {
+    await assertFails(
+      setDoc(doc(publicDb(), 'hazard', 'HAZ-20261202-SNEAK'), newReport('HAZ-20261202-SNEAK', { reviewRequest: { status: 'approved' } }))
+    );
+  });
+
   it('identity fields can never be stored on the report itself', async () => {
     await assertFails(setDoc(doc(publicDb(), 'hazard', 'HAZ-20261202-NEW2'), newReport('HAZ-20261202-NEW2', { name: 'X' })));
   });
@@ -224,22 +230,27 @@ describe('reporter identities', () => {
 
 // ---------------------------------------------------------------------------------------------
 describe('case changes always carry an audit entry', () => {
-  it('Officer: status + notes with the audit entry succeeds', async () => {
-    await assertSucceeds(auditedUpdate(as('officer'), 'hazard', 'HAZ-20261202-EXIST', { status: 'Under review', notes: 'Checked' }));
+  it('Manager: status + notes with the audit entry succeeds', async () => {
+    const db = as('manager');
+    const batch = writeBatch(db);
+    const ref = doc(collection(db, 'auditLog'));
+    batch.set(ref, auditEntry('manager', 'HAZ-20261202-EXIST'));
+    batch.update(doc(db, 'hazard', 'HAZ-20261202-EXIST'), { status: 'Under review', notes: 'Checked', auditRef: ref.id });
+    await assertSucceeds(batch.commit());
   });
 
-  it('Officer: the same change WITHOUT an audit entry is refused', async () => {
-    await assertFails(updateDoc(doc(as('officer'), 'hazard', 'HAZ-20261202-EXIST'), { status: 'Under review', notes: 'x' }));
+  it('Manager: the same change WITHOUT an audit entry is refused', async () => {
+    await assertFails(updateDoc(doc(as('manager'), 'hazard', 'HAZ-20261202-EXIST'), { status: 'Under review', notes: 'x' }));
   });
 
   it('reusing an older audit entry is refused', async () => {
     await assertFails(
-      updateDoc(doc(as('officer'), 'hazard', 'HAZ-20261202-EXIST'), { status: 'Closed', notes: '', auditRef: 'case-entry' })
+      updateDoc(doc(as('manager'), 'hazard', 'HAZ-20261202-EXIST'), { status: 'Closed', notes: '', auditRef: 'case-entry' })
     );
   });
 
   it('an audit entry about a different case is refused', async () => {
-    await assertFails(auditedUpdate(as('officer'), 'hazard', 'HAZ-20261202-EXIST', { status: 'Closed', notes: '' }, 'HAZ-OTHER'));
+    await assertFails(auditedUpdate(as('officer'), 'hazard', 'HAZ-20261202-EXIST', { reviewRequest: proposal('officer') }, 'HAZ-OTHER'));
   });
 
   it('Viewers cannot change cases', async () => {
@@ -258,6 +269,76 @@ describe('case changes always carry an audit entry', () => {
     batch.set(ref, { ...auditEntry('superadmin', 'HAZ-20261202-EXIST'), action: 'case.archived' });
     batch.update(doc(db, 'hazard', 'HAZ-20261202-EXIST'), { deleted: true, status: 'New', auditRef: ref.id });
     await assertSucceeds(batch.commit());
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+function proposal(who: Who, extra: Record<string, unknown> = {}) {
+  return {
+    status: 'pending', requestedBy: USERS[who].uid, requestedByEmail: USERS[who].email, requestedAt: serverTimestamp(),
+    proposedStatus: 'Under review', proposedNotes: 'Proposed by officer', ...extra
+  };
+}
+
+describe('approvals: Officers propose, Managers decide', () => {
+  it('an Officer can NOT change status or notes directly, even with an audit entry', async () => {
+    await assertFails(auditedUpdate(as('officer'), 'hazard', 'HAZ-20261202-EXIST', { status: 'Under review', notes: 'Checked' }));
+  });
+
+  it('an Officer can propose a status / notes change', async () => {
+    await assertSucceeds(auditedUpdate(as('officer'), 'hazard', 'HAZ-20261202-EXIST', { reviewRequest: proposal('officer') }));
+  });
+
+  it('a proposal cannot change the case at the same time', async () => {
+    await assertFails(
+      auditedUpdate(as('officer'), 'hazard', 'HAZ-20261202-EXIST', { reviewRequest: proposal('officer'), status: 'Closed' })
+    );
+  });
+
+  it('a proposal must be in the Officer’s own name and a valid status', async () => {
+    await assertFails(auditedUpdate(as('officer'), 'hazard', 'HAZ-20261202-EXIST', { reviewRequest: proposal('manager') }));
+    await assertFails(auditedUpdate(as('officer'), 'hazard', 'HAZ-20261202-EXIST', { reviewRequest: proposal('officer', { proposedStatus: 'Done' }) }));
+  });
+
+  it('only one proposal can wait at a time', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc('hazard/HAZ-20261202-EXIST').update({ reviewRequest: { status: 'pending', requestedBy: 'x' } });
+    });
+    await assertFails(auditedUpdate(as('officer'), 'hazard', 'HAZ-20261202-EXIST', { reviewRequest: proposal('officer') }));
+  });
+
+  it('a Manager approves: the proposed status and notes are applied', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc('hazard/HAZ-20261202-EXIST').update({
+        reviewRequest: { status: 'pending', requestedBy: USERS.officer.uid, proposedStatus: 'Closed', proposedNotes: 'Done' }
+      });
+    });
+    const db = as('manager');
+    const batch = writeBatch(db);
+    const ref = doc(collection(db, 'auditLog'));
+    batch.set(ref, { ...auditEntry('manager', 'HAZ-20261202-EXIST'), action: 'case.review-approved' });
+    batch.update(doc(db, 'hazard', 'HAZ-20261202-EXIST'), {
+      status: 'Closed', notes: 'Done', auditRef: ref.id,
+      reviewRequest: { status: 'approved', requestedBy: USERS.officer.uid, proposedStatus: 'Closed', proposedNotes: 'Done', decidedBy: USERS.manager.uid }
+    });
+    await assertSucceeds(batch.commit());
+  });
+
+  it('a Viewer can not propose changes', async () => {
+    const db = as('viewer');
+    const batch = writeBatch(db);
+    const ref = doc(collection(db, 'auditLog'));
+    batch.set(ref, auditEntry('viewer', 'HAZ-20261202-EXIST'));
+    batch.update(doc(db, 'hazard', 'HAZ-20261202-EXIST'), { reviewRequest: proposal('viewer'), auditRef: ref.id });
+    await assertFails(batch.commit());
+  });
+
+  it('an Officer can ask for a case to be archived (deletion request)', async () => {
+    await assertSucceeds(
+      auditedUpdate(as('officer'), 'hazard', 'HAZ-20261202-EXIST', {
+        deletionRequest: { status: 'pending', requestedBy: USERS.officer.uid, requestedByEmail: USERS.officer.email, requestedAt: serverTimestamp(), reason: 'Duplicate' }
+      })
+    );
   });
 });
 
