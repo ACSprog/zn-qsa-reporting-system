@@ -44,7 +44,7 @@ jobs:
           print(f"\nCodeQL findings: {total}")
           PY
       # Keep the findings as a downloadable file as well (Actions run -> Artifacts)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: codeql-sarif
           path: codeql-results
