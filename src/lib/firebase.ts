@@ -60,6 +60,7 @@ import {
   ReportStatus,
   CmsRole,
   DeletionRequest,
+  ReviewRequest,
   ReclassificationRecord,
   PendingAdminAction,
   isManagerRole,
@@ -653,6 +654,7 @@ export async function updateReportMetadata(
     notes?: string;
     deleted?: boolean;
     deletionRequest?: DeletionRequest;
+    reviewRequest?: ReviewRequest;
     reclassifiedTo?: FormType | null;
     reclassification?: ReclassificationRecord;
   },
@@ -958,6 +960,92 @@ export async function decideDeletionRequest(
       action: approve ? 'case.archive-approved' : 'case.archive-rejected',
       summary: `${approve ? 'Approved' : 'Rejected'} the archive request for ${report.reportId} (asked by ${current.requestedByEmail || 'unknown'})`,
       details: { requestedBy: current.requestedByEmail || '', reason: current.reason || '' }
+    }
+  );
+}
+
+/**
+ * Officer: proposes a new status and / or QSA notes. Nothing changes on the case until a
+ * Manager or Super Admin approves it (decideReviewRequest). One pending proposal per case.
+ */
+export async function requestReviewChange(
+  report: BaseReportData,
+  proposedStatus: ReportStatus,
+  proposedNotes: string,
+  requester: { uid: string; email?: string | null }
+): Promise<{ ok: boolean; error?: string }> {
+  if (report.reviewRequest?.status === 'pending') {
+    return { ok: false, error: 'A change to this case is already waiting for approval.' };
+  }
+  const notes = proposedNotes.trim().slice(0, 20000);
+  const request: ReviewRequest = {
+    status: 'pending',
+    requestedBy: requester.uid,
+    requestedByEmail: requester.email || '',
+    requestedAt: db ? serverTimestamp() : new Date().toISOString(),
+    proposedStatus,
+    proposedNotes: notes
+  };
+  const beforeStatus = report.status || 'New';
+  const beforeNotes = report.notes || '';
+  const details: Record<string, string> = {};
+  if (beforeStatus !== proposedStatus) {
+    details.before_status = beforeStatus;
+    details.after_status = proposedStatus;
+  }
+  if (beforeNotes !== notes) {
+    details.before_notes = beforeNotes;
+    details.after_notes = notes;
+  }
+  const ok = await updateReportMetadata(report.form, report.reportId, { reviewRequest: request }, {
+    action: 'case.review-requested',
+    summary: `Proposed a change to ${report.reportId} for approval` + (beforeStatus !== proposedStatus ? ` (status ${beforeStatus} → ${proposedStatus})` : ' (notes)'),
+    details
+  });
+  return ok ? { ok } : { ok, error: 'Could not send the change for approval. You may not have permission, or one is already pending.' };
+}
+
+/** Manager / Super Admin: approves (applies) or rejects an Officer's proposed status / notes change. */
+export async function decideReviewRequest(
+  report: BaseReportData,
+  approve: boolean,
+  manager: { uid: string; email?: string | null },
+  decisionNote = ''
+): Promise<boolean> {
+  const current = report.reviewRequest;
+  if (!current || current.status !== 'pending') return false;
+  const decided: ReviewRequest = {
+    ...current,
+    status: approve ? 'approved' : 'rejected',
+    decidedBy: manager.uid,
+    decidedByEmail: manager.email || '',
+    decidedAt: db ? serverTimestamp() : new Date().toISOString(),
+    ...(decisionNote.trim() ? { decisionNote: decisionNote.trim().slice(0, 1000) } : {})
+  };
+  const beforeStatus = report.status || 'New';
+  const beforeNotes = report.notes || '';
+  const details: Record<string, string> = { requestedBy: current.requestedByEmail || '' };
+  if (approve) {
+    if (beforeStatus !== current.proposedStatus) {
+      details.before_status = beforeStatus;
+      details.after_status = current.proposedStatus;
+    }
+    if (beforeNotes !== current.proposedNotes) {
+      details.before_notes = beforeNotes;
+      details.after_notes = current.proposedNotes;
+    }
+  }
+  if (decisionNote.trim()) details.comment = decisionNote.trim().slice(0, 1000);
+  return updateReportMetadata(
+    report.form,
+    report.reportId,
+    approve
+      ? { reviewRequest: decided, status: current.proposedStatus, notes: current.proposedNotes }
+      : { reviewRequest: decided },
+    {
+      action: approve ? 'case.review-approved' : 'case.review-rejected',
+      summary: `${approve ? 'Approved' : 'Rejected'} the change proposed for ${report.reportId} by ${current.requestedByEmail || 'an Officer'}`,
+      details
     }
   );
 }

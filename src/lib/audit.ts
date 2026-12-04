@@ -30,6 +30,9 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   'session.password-changed': 'Changed own password',
 
   'case.review': 'Updated status / notes',
+  'case.review-requested': 'Proposed a status / notes change (needs approval)',
+  'case.review-approved': 'Approved a proposed status / notes change',
+  'case.review-rejected': 'Rejected a proposed status / notes change',
   'case.identity-viewed': 'Viewed reporter identity',
   'case.moved': 'Moved case to another report type',
   'case.archive-requested': 'Asked for case to be archived',

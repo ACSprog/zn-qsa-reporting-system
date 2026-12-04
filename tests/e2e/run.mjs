@@ -142,12 +142,50 @@ async function main() {
       caseId = (await page.locator('body').innerText()).match(/HAZ-\d{8}-[A-Z0-9]{5}/)[0];
     });
 
-    await check('CMS: reporting-mode filter (Open / Confidential / Anonymous)', async () => {
+    async function signIn(email) {
       await page.goto(URL + '/admin');
-      await page.locator('input[type=email]').first().fill('super@zn.test');
+      await page.locator('input[type=email]').first().fill(email);
       await page.locator('input[type=password]').first().fill('x12345678');
       await page.locator('form button[type=submit]').first().click();
       await page.waitForSelector(`text=${caseId}`, { timeout: 15000 });
+    }
+    async function signOut() {
+      await page.locator('[title="Sign out of CMS"]').click();
+      await page.waitForSelector('input[type=password]', { timeout: 10000 });
+    }
+
+    await check('Officer: status / notes change goes for approval, nothing changes yet', async () => {
+      await signIn('officer@zn.test');
+      await page.locator('text=Inspect').first().click();
+      await page.locator('select').filter({ hasText: 'Under review' }).last().selectOption('Action required');
+      await page.locator('textarea[placeholder^="Enter investigation"]').fill('Officer proposal: inspect stand 3');
+      await page.locator('button:has-text("Submit for approval")').click();
+      await page.waitForSelector('text=Change waiting for approval');
+      assert(await page.locator('button:has-text("Submit for approval"), button:has-text("Sent for approval")').first().isDisabled(), 'officer could submit twice');
+      await page.keyboard.press('Escape');
+      const row = await page.locator('tr', { hasText: caseId }).innerText();
+      assert(/NEW/i.test(row) && /awaiting approval/i.test(row), 'status changed before approval: ' + row.replace(/\s+/g, ' '));
+      await signOut();
+    });
+
+    await check('Manager: Approvals page lists it; approving applies the change', async () => {
+      await signIn('manager@zn.test');
+      const badge = await page.locator('aside button:has-text("Approvals")').innerText();
+      assert(/1/.test(badge), 'no approvals badge: ' + badge);
+      await page.locator('aside button:has-text("Approvals")').click();
+      await page.waitForSelector('text=Status / notes change');
+      await page.screenshot({ path: path.join(tmp, 'approvals.png') });
+      await page.locator('tr', { hasText: caseId }).locator('button:has-text("Open")').click();
+      await page.locator('button:has-text("Approve & apply")').click();
+      await page.waitForSelector('text=Change waiting for approval', { state: 'detached', timeout: 5000 });
+      const status = await page.locator('select').filter({ hasText: 'Under review' }).last().inputValue();
+      assert(status === 'Action required', 'status not applied: ' + status);
+      await page.keyboard.press('Escape');
+      await signOut();
+    });
+
+    await check('CMS: reporting-mode filter (Open / Confidential / Anonymous)', async () => {
+      await signIn('super@zn.test');
       const group = page.locator('[aria-label="Reporting mode"]');
       await group.locator('button', { hasText: 'Open' }).click();
       await page.waitForSelector(`text=${caseId}`, { state: 'detached', timeout: 5000 });

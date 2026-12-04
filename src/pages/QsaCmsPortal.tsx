@@ -37,7 +37,8 @@ import {
   Users,
   Home,
   Trash2,
-  ScrollText
+  ScrollText,
+  ClipboardCheck
 } from 'lucide-react';
 import { confirmAndDeleteCase, confirmAndBulkDelete } from '../lib/caseDeletion';
 import ExcelSyncPanel from '../components/ExcelSyncPanel';
@@ -96,7 +97,7 @@ import { ZambiaAirwaysLogo } from '../components/ZambiaAirwaysLogo';
 
 const ISSUER_LABEL = AUTHENTICATOR_ISSUER;
 
-type CmsTab = 'inbox' | 'analytics' | 'sync' | 'audit' | 'accounts' | 'settings';
+type CmsTab = 'inbox' | 'approvals' | 'analytics' | 'sync' | 'audit' | 'accounts' | 'settings';
 
 interface QsaCmsPortalProps {
   onNavigatePublicSite?: () => void;
@@ -655,6 +656,20 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
   };
 
   // Metrics calculation
+  // Everything waiting for a Manager / Super Admin: Officers' proposed status / notes changes
+  // and archive (deletion) requests, oldest first
+  const pendingApprovals = useMemo(() => {
+    const items: { report: BaseReportData; kind: 'review' | 'archive'; by: string; at: any }[] = [];
+    for (const r of reports) {
+      if (r.deleted) continue;
+      if (r.reviewRequest?.status === 'pending') items.push({ report: r, kind: 'review', by: r.reviewRequest.requestedByEmail, at: r.reviewRequest.requestedAt });
+      if (r.deletionRequest?.status === 'pending') items.push({ report: r, kind: 'archive', by: r.deletionRequest.requestedByEmail, at: r.deletionRequest.requestedAt });
+    }
+    const t = (v: any) => (typeof v?.toMillis === 'function' ? v.toMillis() : new Date(v || 0).getTime() || 0);
+    return items.sort((a, b) => t(a.at) - t(b.at));
+  }, [reports]);
+  const pendingReviewCount = pendingApprovals.filter((a) => a.kind === 'review').length;
+
   const pendingDeletionCount = useMemo(
     () => reports.filter((r) => !r.deleted && r.deletionRequest?.status === 'pending').length,
     [reports]
@@ -1099,6 +1114,27 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
               </span>
             </button>
 
+            {isManager && (
+              <button
+                onClick={() => setActiveCmsTab('approvals')}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all ${
+                  activeCmsTab === 'approvals'
+                    ? 'bg-[#1B8E44] text-white shadow-sm'
+                    : 'text-emerald-100/80 hover:bg-[#123e20] hover:text-white'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <ClipboardCheck className="w-4 h-4 text-[#F37C1C]" />
+                  <span>Approvals</span>
+                </div>
+                {pendingApprovals.length > 0 && (
+                  <span className="bg-[#F37C1C] text-[#1E2522] text-[10px] font-black px-1.5 py-0.5 rounded-md">
+                    {pendingApprovals.length}
+                  </span>
+                )}
+              </button>
+            )}
+
             <button
               onClick={() => setActiveCmsTab('analytics')}
               className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl transition-all ${
@@ -1206,6 +1242,7 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
             <span className="hidden sm:inline">/</span>
             <span className="text-slate-900 capitalize font-extrabold truncate">
               {activeCmsTab === 'inbox' && 'Submissions Management'}
+              {activeCmsTab === 'approvals' && 'Approvals'}
               {activeCmsTab === 'analytics' && 'Safety Analytics & Metrics'}
               {activeCmsTab === 'sync' && 'Excel & SharePoint Sync Engine'}
               {activeCmsTab === 'audit' && 'Audit Log'}
@@ -1345,19 +1382,19 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
                 </span>
               </div>
             )}
-            {isManager && pendingDeletionCount > 0 && !pendingDeletionOnly && (
+            {isManager && pendingApprovals.length > 0 && (
               <button
                 type="button"
-                onClick={() => {
-                  setPendingDeletionOnly(true);
-                  setShowArchived(false);
-                }}
-                className="w-full text-left p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center gap-2 hover:bg-rose-100 transition-colors"
+                onClick={() => setActiveCmsTab('approvals')}
+                className="w-full text-left p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 flex items-center gap-2 hover:bg-amber-100 transition-colors"
               >
-                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                 <span>
-                  <strong>{pendingDeletionCount} deletion request{pendingDeletionCount === 1 ? '' : 's'} awaiting your approval.</strong>{' '}
-                  Click to review.
+                  <strong>
+                    {pendingApprovals.length} item{pendingApprovals.length === 1 ? '' : 's'} awaiting your approval
+                  </strong>{' '}
+                  ({pendingReviewCount} status / notes change{pendingReviewCount === 1 ? '' : 's'}, {pendingDeletionCount} archive request
+                  {pendingDeletionCount === 1 ? '' : 's'}). Click to open Approvals.
                 </span>
               </button>
             )}
@@ -1801,6 +1838,11 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
                                 Deletion requested
                               </span>
                             )}
+                            {!report.deleted && report.reviewRequest?.status === 'pending' && (
+                              <span className="block mt-1 text-[9px] font-black uppercase text-amber-700">
+                                Change awaiting approval
+                              </span>
+                            )}
                           </td>
                           <td className="py-3.5 px-4 text-right whitespace-nowrap">
                             <button
@@ -1932,6 +1974,74 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
         )}
 
         {/* Tab 3: Excel & SharePoint Sync */}
+        {activeCmsTab === 'approvals' && isManager && (
+          <div className="p-4 sm:p-6 space-y-4">
+            <div>
+              <h2 className="text-lg font-extrabold text-slate-900">Approvals</h2>
+              <p className="text-xs text-slate-500">
+                Officers' proposed status / notes changes and archive requests, oldest first. Open a case to approve or reject;
+                every decision is recorded in the audit trail.
+              </p>
+            </div>
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+              <table className="w-full min-w-[720px] text-left text-xs">
+                <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th className="px-4 py-2.5">Case</th>
+                    <th className="px-4 py-2.5">Waiting for</th>
+                    <th className="px-4 py-2.5">Requested by</th>
+                    <th className="px-4 py-2.5">When</th>
+                    <th className="px-4 py-2.5">Details</th>
+                    <th className="px-4 py-2.5 text-right" />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {pendingApprovals.map((a) => (
+                    <tr key={`${a.kind}-${a.report.form}-${a.report.reportId}`}>
+                      <td className="px-4 py-3 font-mono font-bold whitespace-nowrap">{a.report.reportId}</td>
+                      <td className="px-4 py-3">
+                        {a.kind === 'review' ? (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold">Status / notes change</span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold">Archive request</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">{a.by || 'Officer'}</td>
+                      <td className="px-4 py-3 whitespace-nowrap text-slate-500">
+                        {(() => {
+                          const d = typeof a.at?.toDate === 'function' ? a.at.toDate() : a.at ? new Date(a.at) : null;
+                          return d && !isNaN(d.getTime()) ? d.toLocaleString() : '';
+                        })()}
+                      </td>
+                      <td className="px-4 py-3 text-slate-600 max-w-xs">
+                        {a.kind === 'review'
+                          ? `Status: ${a.report.status || 'New'} → ${a.report.reviewRequest?.proposedStatus}${
+                              (a.report.reviewRequest?.proposedNotes || '') !== (a.report.notes || '') ? ' · notes changed' : ''
+                            }`
+                          : `Reason: ${a.report.deletionRequest?.reason || ''}`}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          onClick={() => setSelectedReport(a.report)}
+                          className="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 font-bold text-slate-700"
+                        >
+                          Open
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {pendingApprovals.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                        Nothing is waiting for approval.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
         {activeCmsTab === 'sync' && <ExcelSyncPanel reports={reports} role={role} />}
         {activeCmsTab === 'audit' && role === 'superadmin' && <AuditLogPanel reports={reports} />}
 
