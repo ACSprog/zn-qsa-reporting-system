@@ -515,7 +515,7 @@ export const AccountsPanel: React.FC<AccountsPanelProps> = ({ currentUid, curren
         )}
 
         <div className="overflow-x-auto">
-          <table className="w-full text-xs">
+          <table className="w-full min-w-[680px] text-xs">
             <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wider">
               <tr>
                 <th className="text-left px-5 py-2.5 font-bold">User</th>

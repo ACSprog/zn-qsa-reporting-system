@@ -141,12 +141,21 @@ async function main() {
       caseId = (await page.locator('body').innerText()).match(/HAZ-\d{8}-[A-Z0-9]{5}/)[0];
     });
 
-    await check('CMS: sign in, open the case, save a review (Saved ✓)', async () => {
+    await check('CMS: reporting-mode filter (Open / Confidential / Anonymous)', async () => {
       await page.goto(URL + '/admin');
       await page.locator('input[type=email]').first().fill('super@zn.test');
       await page.locator('input[type=password]').first().fill('x12345678');
       await page.locator('form button[type=submit]').first().click();
       await page.waitForSelector(`text=${caseId}`, { timeout: 15000 });
+      const group = page.locator('[aria-label="Reporting mode"]');
+      await group.locator('button', { hasText: 'Open' }).click();
+      await page.waitForSelector(`text=${caseId}`, { state: 'detached', timeout: 5000 });
+      await group.locator('button', { hasText: 'Anonymous' }).click();
+      await page.waitForSelector(`text=${caseId}`, { timeout: 5000 });
+      await group.locator('button', { hasText: 'All' }).click();
+    });
+
+    await check('CMS: sign in, open the case, save a review (Saved ✓)', async () => {
       await page.locator('text=Inspect').first().click();
       await page.locator('select').filter({ hasText: 'Under review' }).last().selectOption('Under review');
       await page.locator('textarea[placeholder^="Enter investigation"]').fill('FOD walk ordered');
@@ -187,6 +196,21 @@ async function main() {
       const file = path.join(tmp, 'audit.xlsx');
       await dl.saveAs(file);
       assert(readFileSync(file).subarray(0, 2).toString() === 'PK', 'not an .xlsx file');
+    });
+
+    await check('phone size: menu opens, navigates, and nothing is cut off', async () => {
+      const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const pp = await phone.newPage();
+      await pp.goto(URL + '/admin');
+      await pp.locator('input[type=email]').first().fill('super@zn.test');
+      await pp.locator('input[type=password]').first().fill('x12345678');
+      await pp.locator('form button[type=submit]').first().click();
+      await pp.locator('[aria-label="Open menu"]').click();
+      await pp.locator('aside >> text=SharePoint & Excel Sync').click();
+      await pp.waitForSelector('text=Reporting mode');
+      const overflow = await pp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      assert(overflow <= 0, `page is ${overflow}px wider than the phone screen`);
+      await phone.close();
     });
 
     await check('no errors in the browser console', async () => {

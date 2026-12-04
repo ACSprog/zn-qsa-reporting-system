@@ -315,7 +315,7 @@ export default function AuditLogPanel({ reports }: Props) {
 
       {/* Table */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
-        <table className="w-full text-xs">
+        <table className="w-full min-w-[860px] text-xs">
           <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
             <tr>
               <th className="text-left px-3 py-2">Date &amp; time</th>
