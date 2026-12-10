@@ -27,7 +27,6 @@ import {
   FolderOpen,
   Inbox,
   BarChart3,
-  Settings,
   Sparkles,
   Mail,
   EyeOff,
@@ -91,11 +90,16 @@ import { FirstLoginPasswordChange } from '../components/FirstLoginPasswordChange
 import { TwoFactorRequired, isEnrolledIn2fa, removeOwnAuthenticator } from '../components/TwoFactorSetup';
 import type { MultiFactorResolver } from 'firebase/auth';
 import { SessionGuard, markCmsActivity, clearCmsActivity } from '../components/SessionGuard';
-import { AnnouncementEditor } from '../components/AnnouncementBanner';
 import { takeLoginNotice, setLoginNotice } from '../components/PasswordUI';
 import { ZambiaAirwaysLogo } from '../components/ZambiaAirwaysLogo';
 
 const ISSUER_LABEL = AUTHENTICATOR_ISSUER;
+
+// CMS Configuration lives in its own file and is only downloaded for a Super Admin: other roles
+// get no menu entry, no page and none of its wording.
+const loadSettings = () => import('../components/CmsSettingsPage');
+const CmsSettingsPage = React.lazy(loadSettings);
+const CmsSettingsNavButton = React.lazy(() => loadSettings().then((m) => ({ default: m.CmsSettingsNavButton })));
 
 type CmsTab = 'inbox' | 'approvals' | 'analytics' | 'sync' | 'audit' | 'accounts' | 'settings';
 
@@ -688,23 +692,14 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
   }, [reports]);
 
   // 1. Loading State
+  useEffect(() => {
+    if (activeCmsTab === 'settings' && role && role !== 'superadmin') setActiveCmsTab('inbox');
+  }, [activeCmsTab, role]);
+
   if (isVerifyingAuth) {
-    return (
-      <div className="min-h-screen bg-[#081f11] flex items-center justify-center p-4">
-        <div className="bg-[#0e3b1f] border border-[#1b8e44]/40 rounded-2xl p-8 max-w-sm w-full text-center space-y-4 shadow-2xl">
-          <div className="flex justify-center">
-            <ZambiaAirwaysLogo variant="emblem" size="md" />
-          </div>
-          <Loader2 className="w-8 h-8 animate-spin text-[#F37C1C] mx-auto" />
-          <h3 className="text-white font-extrabold text-base">
-            Connecting to QSA CMS Console...
-          </h3>
-          <p className="text-xs text-emerald-200">
-            Verifying security credentials and role-based permissions...
-          </p>
-        </div>
-      </div>
-    );
+    // While the sign-in and role are being checked (usually a split second), show just the
+    // plain console background: no message, no spinner.
+    return <div className="min-h-screen bg-[#081f11]" aria-busy="true" />;
   }
 
   // 2. Not signed in / Access Denied Screen (CMS Access Barrier)
@@ -1185,17 +1180,12 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
               <span>{isManager ? 'User Accounts' : 'My Account'}</span>
             </button>
 
-            <button
-              onClick={() => setActiveCmsTab('settings')}
-              className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl transition-all ${
-                activeCmsTab === 'settings'
-                  ? 'bg-[#1B8E44] text-white shadow-sm'
-                  : 'text-emerald-100/80 hover:bg-[#123e20] hover:text-white'
-              }`}
-            >
-              <Settings className="w-4 h-4 text-[#F37C1C]" />
-              <span>CMS Configuration</span>
-            </button>
+            {/* CMS Configuration: Super Admin only (loaded on demand) */}
+            {role === 'superadmin' && (
+              <React.Suspense fallback={null}>
+                <CmsSettingsNavButton active={activeCmsTab === 'settings'} onClick={() => setActiveCmsTab('settings')} />
+              </React.Suspense>
+            )}
 
           </nav>
         </div>
@@ -1247,7 +1237,7 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
               {activeCmsTab === 'sync' && 'Excel & SharePoint Sync Engine'}
               {activeCmsTab === 'audit' && 'Audit Log'}
               {activeCmsTab === 'accounts' && (isManager ? 'User Accounts' : 'My Account')}
-              {activeCmsTab === 'settings' && 'CMS Policy Settings'}
+              {activeCmsTab === 'settings' && role === 'superadmin' && 'Configuration'}
             </span>
           </div>
 
@@ -2045,7 +2035,6 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
         {activeCmsTab === 'sync' && <ExcelSyncPanel reports={reports} role={role} />}
         {activeCmsTab === 'audit' && role === 'superadmin' && <AuditLogPanel reports={reports} />}
 
-        {/* Tab 5: CMS Configuration */}
         {activeCmsTab === 'accounts' && (
           <AccountsPanel
             currentUid={currentUser?.uid || ''}
@@ -2064,47 +2053,10 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
           />
         )}
 
-        {activeCmsTab === 'settings' && (
-          <div className="p-4 sm:p-6 space-y-6 max-w-4xl">
-            <div>
-              <h2 className="text-lg font-black text-slate-900">QSA CMS System Settings</h2>
-              <p className="text-xs text-slate-500">System configuration, regulatory parameters, and compliance details</p>
-            </div>
-
-            {role === 'superadmin' && <AnnouncementEditor currentEmail={currentUser?.email || ''} />}
-
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-6 space-y-6">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase">Airline Operator</span>
-                  <div className="font-extrabold text-slate-900">Zambia Airways (2014) Limited</div>
-                  <div className="text-slate-500">IATA: Z9 • ICAO: AZB</div>
-                </div>
-
-                <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase">Regulatory Standard</span>
-                  <div className="font-extrabold text-slate-900">ZCAA Safety Management System</div>
-                  <div className="text-slate-500">ICAO Annex 19 Safety Framework</div>
-                </div>
-
-                <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase">QSA Department</span>
-                  <div className="font-extrabold text-slate-900">+260 211 431 511</div>
-                  <div className="text-slate-500">qsa@zambiaairways.co.zm</div>
-                </div>
-
-                <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase">CMS System Architecture</span>
-                  <div className="font-extrabold text-slate-900">Independent Multi-Portal Routing</div>
-                  <div className="text-slate-500">Firebase Firestore Spark Tier (Atomic WriteBatch)</div>
-                </div>
-              </div>
-
-              <div className="border-t border-slate-100 pt-4 text-xs text-slate-500">
-                Access to this CMS is verified against the Firestore <code>admins</code> collection. Each user has a privilege level: <strong>Viewer</strong> (read only), <strong>Officer</strong> (update reports, request deletion) or <strong>Manager</strong> (approve deletions, see reporter identities, manage users).
-              </div>
-            </div>
-          </div>
+        {activeCmsTab === 'settings' && role === 'superadmin' && (
+          <React.Suspense fallback={null}>
+            <CmsSettingsPage currentEmail={currentUser?.email || ''} />
+          </React.Suspense>
         )}
       </main>
 
