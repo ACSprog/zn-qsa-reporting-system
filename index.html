@@ -13,9 +13,22 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- First-load splash: shown until the app mounts and replaces #root's contents. Plain CSS + an animated SVG, no script (CSP-safe). -->
+    <style>
+      .boot { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; font-family: Inter, Arial, sans-serif; text-align: center; }
+      .boot img { width: min(440px, 100%); height: auto; border-radius: 18px; box-shadow: 0 10px 30px rgba(15, 23, 42, .12); }
+      .boot strong { color: #1e293b; font-size: 15px; font-weight: 800; }
+      .boot span { color: #64748b; font-size: 12px; }
+    </style>
   </head>
   <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen">
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot" role="status" aria-live="polite">
+        <img src="/takeoff-loader.svg" alt="" aria-hidden="true" width="480" height="240" />
+        <strong>Zambia Airways Safety Reporting System</strong>
+        <span>Preparing for take-off&hellip;</span>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

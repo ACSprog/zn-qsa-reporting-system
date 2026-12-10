@@ -94,6 +94,7 @@ import { SessionGuard, markCmsActivity, clearCmsActivity } from '../components/S
 import { AnnouncementEditor } from '../components/AnnouncementBanner';
 import { takeLoginNotice, setLoginNotice } from '../components/PasswordUI';
 import { ZambiaAirwaysLogo } from '../components/ZambiaAirwaysLogo';
+import { TakeoffLoader } from '../components/TakeoffLoader';
 
 const ISSUER_LABEL = AUTHENTICATOR_ISSUER;
 
@@ -691,17 +692,12 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
   if (isVerifyingAuth) {
     return (
       <div className="min-h-screen bg-[#081f11] flex items-center justify-center p-4">
-        <div className="bg-[#0e3b1f] border border-[#1b8e44]/40 rounded-2xl p-8 max-w-sm w-full text-center space-y-4 shadow-2xl">
-          <div className="flex justify-center">
-            <ZambiaAirwaysLogo variant="emblem" size="md" />
-          </div>
-          <Loader2 className="w-8 h-8 animate-spin text-[#F37C1C] mx-auto" />
-          <h3 className="text-white font-extrabold text-base">
-            Connecting to QSA CMS Console...
-          </h3>
-          <p className="text-xs text-emerald-200">
-            Verifying security credentials and role-based permissions...
-          </p>
+        <div className="bg-[#0e3b1f] border border-[#1b8e44]/40 rounded-2xl p-6 max-w-md w-full shadow-2xl">
+          <TakeoffLoader
+            dark
+            title="Connecting to QSA CMS Console..."
+            subtitle="Verifying security credentials and role-based permissions..."
+          />
         </div>
       </div>
     );

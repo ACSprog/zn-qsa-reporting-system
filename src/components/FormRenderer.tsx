@@ -36,6 +36,7 @@ export interface CaseReceipt {
 }
 import { submitSafetyReport } from '../lib/firebase';
 import { ZambiaAirwaysLogo } from './ZambiaAirwaysLogo';
+import { TakeoffLoader } from './TakeoffLoader';
 
 interface FormRendererProps {
   form: FormType;
@@ -282,6 +283,13 @@ export const FormRenderer: React.FC<FormRendererProps> = ({
           </div>
         )}
 
+        {isSubmitting && (
+          <TakeoffLoader
+            overlay
+            title="Submitting your report..."
+            subtitle="Uploading evidence and filing your report securely. Please keep this page open."
+          />
+        )}
         <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-10">
           {/* Honeypot field */}
           {/* Name and autocomplete chosen so browser/password-manager autofill never fills it
