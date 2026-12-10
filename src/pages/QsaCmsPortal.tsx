@@ -1185,6 +1185,8 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
               <span>{isManager ? 'User Accounts' : 'My Account'}</span>
             </button>
 
+            {/* CMS Configuration: Super Admin only */}
+            {role === 'superadmin' && (
             <button
               onClick={() => setActiveCmsTab('settings')}
               className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl transition-all ${
@@ -1196,6 +1198,7 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
               <Settings className="w-4 h-4 text-[#F37C1C]" />
               <span>CMS Configuration</span>
             </button>
+            )}
 
           </nav>
         </div>
@@ -2064,14 +2067,14 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
           />
         )}
 
-        {activeCmsTab === 'settings' && (
+        {activeCmsTab === 'settings' && role === 'superadmin' && (
           <div className="p-4 sm:p-6 space-y-6 max-w-4xl">
             <div>
               <h2 className="text-lg font-black text-slate-900">QSA CMS System Settings</h2>
               <p className="text-xs text-slate-500">System configuration, regulatory parameters, and compliance details</p>
             </div>
 
-            {role === 'superadmin' && <AnnouncementEditor currentEmail={currentUser?.email || ''} />}
+            <AnnouncementEditor currentEmail={currentUser?.email || ''} />
 
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-6 space-y-6">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">

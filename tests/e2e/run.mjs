@@ -183,6 +183,18 @@ async function main() {
       await signOut();
     });
 
+    await check('CMS Configuration tab: Super Admin only', async () => {
+      for (const who of ['officer@zn.test', 'manager@zn.test']) {
+        await signIn(who);
+        if (await page.locator('nav button', { hasText: 'CMS Configuration' }).count()) throw new Error(`${who} can see CMS Configuration`);
+        await signOut();
+      }
+      await signIn('super@zn.test');
+      await page.locator('nav button', { hasText: 'CMS Configuration' }).click();
+      await page.waitForSelector('text=QSA CMS System Settings', { timeout: 5000 });
+      await signOut();
+    });
+
     await check('CMS: reporting-mode filter (Open / Confidential / Anonymous)', async () => {
       await signIn('super@zn.test');
       const group = page.locator('[aria-label="Reporting mode"]');
