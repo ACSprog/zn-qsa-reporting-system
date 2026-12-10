@@ -1,6 +1,7 @@
 /**
  * TakeoffLoader — the Zambia Airways take-off animation shown while the system
- * is busy (CMS sign-in check, report upload).
+ * is busy (CMS sign-in check, report upload): the real aircraft (cut out from a
+ * photo) accelerates down a savannah runway, rotates and climbs away.
  *
  * The animation itself lives in /public/takeoff-loader.svg (pure CSS inside the
  * SVG, no script), so the same file is also used by index.html for the very
