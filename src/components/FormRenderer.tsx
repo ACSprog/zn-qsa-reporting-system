@@ -28,6 +28,7 @@ import { REPORTING_TYPES } from '../config/options';
 import { generateReportId, stripIdentityIfAnonymous } from '../lib/idGenerator';
 import { EvidenceUpload } from './EvidenceUpload';
 import { isValidEmail, sendCaseReceipt } from '../lib/receipts';
+import { TakeoffLoader } from './TakeoffLoader';
 
 export interface CaseReceipt {
   email: string;
@@ -36,7 +37,6 @@ export interface CaseReceipt {
 }
 import { submitSafetyReport } from '../lib/firebase';
 import { ZambiaAirwaysLogo } from './ZambiaAirwaysLogo';
-import { TakeoffLoader } from './TakeoffLoader';
 
 interface FormRendererProps {
   form: FormType;
