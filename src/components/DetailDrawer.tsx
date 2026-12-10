@@ -22,7 +22,6 @@ import {
   RotateCcw,
   CheckCircle,
   ExternalLink,
-  Loader2,
   Save,
   Eye,
   RefreshCw,
@@ -61,6 +60,7 @@ import { AuditEntry, actionLabel, changeRows, describeChanges, fetchCaseHistory,
 import { openCasePack } from '../lib/casePack';
 import { ROLE_INFO } from '../lib/accounts';
 
+import { BrandRing } from './BrandRing';
 interface DetailDrawerProps {
   report: BaseReportData | null;
   onClose: () => void;
@@ -517,7 +517,7 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
                     onClick={() => handleDecide(true)}
                     className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
                   >
-                    {deletionBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle className="w-3.5 h-3.5" />}
+                    {deletionBusy ? <BrandRing className="w-3.5 h-3.5" /> : <CheckCircle className="w-3.5 h-3.5" />}
                     Approve &amp; archive
                   </button>
                   <button
@@ -641,7 +641,7 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
                     onClick={handleMove}
                     className="px-3 py-1.5 rounded-lg bg-[#1B8E44] hover:bg-[#147236] text-white text-xs font-bold disabled:opacity-50 flex items-center gap-1.5"
                   >
-                    {moveBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Move case
+                    {moveBusy && <BrandRing className="w-3.5 h-3.5" />} Move case
                   </button>
                   <button
                     type="button"
@@ -702,7 +702,7 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
                       onClick={() => handleDecideReview(true)}
                       className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
                     >
-                      {reviewBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle className="w-3.5 h-3.5" />}
+                      {reviewBusy ? <BrandRing className="w-3.5 h-3.5" /> : <CheckCircle className="w-3.5 h-3.5" />}
                       Approve &amp; apply
                     </button>
                     <button
@@ -764,7 +764,7 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
                   onClick={handleSaveStatusAndNotes}
                   className="w-full px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm flex items-center justify-center gap-1.5 disabled:opacity-50"
                 >
-                  {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                  {isSaving ? <BrandRing className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
                   <span>
                     {needsApproval
                       ? saveSuccess
@@ -818,7 +818,7 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
                   className="px-3 py-1.5 rounded-lg bg-[#0d3b1f] hover:bg-[#164a27] text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
                   title="Everything about this case, ready to print or save as PDF for an auditor"
                 >
-                  {packBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileDown className="w-3.5 h-3.5" />}
+                  {packBusy ? <BrandRing className="w-3.5 h-3.5" /> : <FileDown className="w-3.5 h-3.5" />}
                   Case audit pack (PDF)
                 </button>
               </div>
@@ -826,7 +826,7 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
                 <div className="space-y-2">
                   {historyError && <p className="text-xs text-rose-700">{historyError}</p>}
                   {!history && !historyError && (
-                    <p className="text-xs text-slate-500 flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading…</p>
+                    <p className="text-xs text-slate-500 flex items-center gap-1.5"><BrandRing className="w-3.5 h-3.5" /> Loading…</p>
                   )}
                   {history && (
                     <ol className="relative border-l-2 border-emerald-200 ml-1.5 space-y-2.5">
@@ -890,7 +890,7 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
               </div>
             ) : loadingIdentity ? (
               <div className="text-xs text-slate-400 py-2 flex items-center gap-2">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading identity details...
+                <BrandRing className="w-3.5 h-3.5" /> Loading identity details...
               </div>
             ) : identity ? (
               <div className="grid grid-cols-2 gap-3 text-xs pt-1">
@@ -948,7 +948,7 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
 
             {loadingEvidence ? (
               <div className="py-4 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
-                <Loader2 className="w-4 h-4 animate-spin text-emerald-600" /> Loading files from Firestore...
+                <BrandRing className="w-4 h-4" /> Loading files from Firestore...
               </div>
             ) : evidenceFiles.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
@@ -1122,7 +1122,7 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
             className="shrink-0 text-xs font-semibold px-3 py-1.5 rounded border border-emerald-600 text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 transition-colors flex items-center gap-1.5"
           >
             {isSyncing ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <BrandRing className="w-3.5 h-3.5" />
             ) : (
               <RefreshCw className="w-3.5 h-3.5" />
             )}
@@ -1194,7 +1194,7 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
                     onClick={handleRequestDeletion}
                     className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
                   >
-                    {deletionBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                    {deletionBusy ? <BrandRing className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}
                     Send for approval
                   </button>
                   <button

@@ -11,8 +11,7 @@ import {
   Lock,
   EyeOff,
   UserCheck,
-  Send,
-  Loader2
+  Send
 } from 'lucide-react';
 import {
   FormType,
@@ -38,6 +37,7 @@ import { submitSafetyReport } from '../lib/firebase';
 import { ZambiaAirwaysLogo } from './ZambiaAirwaysLogo';
 import { isValidContact } from '../lib/contact';
 
+import { BrandRing } from './BrandRing';
 interface FormRendererProps {
   form: FormType;
   onSuccess: (reportId: string, reporting: ReportingType, receipt?: CaseReceipt) => void;
@@ -853,7 +853,7 @@ export const FormRenderer: React.FC<FormRendererProps> = ({
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin text-[#F37C1C]" />
+                  <BrandRing className="w-4 h-4" />
                   <span>Uploading & Submitting Report...</span>
                 </>
               ) : (

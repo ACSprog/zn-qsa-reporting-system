@@ -3,12 +3,13 @@
  * Power Automate one after another, with a progress bar and a stop button. Officers and above.
  */
 import React, { useMemo, useRef, useState } from 'react';
-import { FileSpreadsheet, RefreshCw, Loader2, Square, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { FileSpreadsheet, RefreshCw, Square, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { BaseReportData, CmsRole, FormType } from '../types';
 import { reportGroup } from '../lib/display';
 import { restoreReportToExcel } from '../lib/restoreToExcel';
 import { FORMS_META } from '../config/fields';
 
+import { BrandRing } from './BrandRing';
 type GroupFilter = 'all' | 'hazard' | 'occurrence' | 'concern';
 
 const GROUP_LABEL: Record<Exclude<GroupFilter, 'all'>, string> = {
@@ -211,7 +212,7 @@ export default function ExcelSyncPanel({ reports, role }: Props) {
                 </div>
                 <div className="flex justify-between text-[11px] text-slate-500">
                   <span className="flex items-center gap-1.5">
-                    {running && <Loader2 className="w-3 h-3 animate-spin" />}
+                    {running && <BrandRing className="w-3 h-3" />}
                     {running ? `Sending ${progress.done + 1} of ${progress.total}: ${progress.current}` : `Finished ${progress.done} of ${progress.total}`}
                   </span>
                   <span className="font-bold">{pct}%</span>
