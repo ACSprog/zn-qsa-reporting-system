@@ -1,1 +1,23 @@
 @import "tailwindcss";
+
+/* BrandRing loading icon: the arc spins and changes through the livery colours
+   (black, red, orange, green), visible on white, green and dark backgrounds alike. See src/components/BrandRing.tsx. */
+.brand-ring {
+  /* thin white edge inside and outside the ring, so the black arc shows on dark
+     buttons and the green arc on green buttons; invisible on white backgrounds */
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.95);
+  border-color: rgba(203, 213, 225, 0.9);
+  border-top-color: #1f1f1f;
+  animation: brand-ring-spin 0.9s linear infinite, brand-ring-colours 3.6s linear infinite;
+}
+@keyframes brand-ring-spin { to { transform: rotate(360deg); } }
+@keyframes brand-ring-colours {
+  0%, 22%   { border-top-color: #1f1f1f; }
+  25%, 47%  { border-top-color: #E1261C; }
+  50%, 72%  { border-top-color: #F37C1C; }
+  75%, 97%  { border-top-color: #1B8E44; }
+  100%      { border-top-color: #1f1f1f; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-ring { animation: brand-ring-spin 2.5s linear infinite, brand-ring-colours 10s linear infinite; }
+}

@@ -16,11 +16,12 @@ import {
   MultiFactorResolver,
   UserCredential
 } from 'firebase/auth';
-import { KeyRound, Loader2, CheckCircle2, AlertTriangle, MailCheck, ArrowRight, Mail, ShieldCheck } from 'lucide-react';
+import { KeyRound, CheckCircle2, AlertTriangle, MailCheck, ArrowRight, Mail, ShieldCheck } from 'lucide-react';
 import { getFirebaseHandles, completeMfaSignIn } from '../lib/firebase';
 import { setOwnPasswordAfterEmailLink } from '../lib/accounts';
 import { AuthShell, NewPasswordFields, checkPassword, setLoginNotice } from '../components/PasswordUI';
 
+import { BrandRing } from '../components/BrandRing';
 /**
  * Branded handler for the links in Firebase e-mails (password reset, email verification).
  * - mode=signIn: our "set a new password" e-mail (sendPasswordLinkEmail). Firebase forwards these
@@ -201,7 +202,7 @@ export const AuthActionPage: React.FC<Props> = ({ onGoToCms, onGoHome }) => {
     return (
       <AuthShell title="One moment" footer={footer}>
         <div className="flex flex-col items-center gap-2 py-4 text-sm text-slate-500">
-          <Loader2 className="w-6 h-6 animate-spin text-[#1B8E44]" /> Checking your link...
+          <BrandRing className="w-6 h-6" /> Checking your link...
         </div>
       </AuthShell>
     );
@@ -285,7 +286,7 @@ export const AuthActionPage: React.FC<Props> = ({ onGoToCms, onGoHome }) => {
           />
           {errorBox(formError)}
           <button type="submit" disabled={busy || mfaCode.replace(/\s/g, '').length !== 6} className={primaryBtn}>
-            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4 text-[#F37C1C]" />}
+            {busy ? <BrandRing className="w-4 h-4" /> : <ShieldCheck className="w-4 h-4 text-[#F37C1C]" />}
             Verify
           </button>
         </form>
@@ -317,7 +318,7 @@ export const AuthActionPage: React.FC<Props> = ({ onGoToCms, onGoHome }) => {
             disabled={busy || !checkPassword(pw, pw2).acceptable}
             className="w-full py-3.5 rounded-xl bg-[#1B8E44] hover:bg-[#147236] text-white font-extrabold text-sm shadow-lg shadow-[#1B8E44]/25 flex items-center justify-center gap-2 disabled:opacity-50 disabled:shadow-none transition"
           >
-            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4 text-[#F37C1C]" />}
+            {busy ? <BrandRing className="w-4 h-4" /> : <KeyRound className="w-4 h-4 text-[#F37C1C]" />}
             Save new password
           </button>
         </form>

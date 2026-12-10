@@ -12,7 +12,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   FileCheck,
-  Loader2,
   Eye
 } from 'lucide-react';
 import { ProcessedEvidenceFile, ReportingType } from '../types';
@@ -22,6 +21,7 @@ import {
   reindexEvidenceFiles
 } from '../lib/evidence';
 
+import { BrandRing } from './BrandRing';
 interface EvidenceUploadProps {
   files: ProcessedEvidenceFile[];
   onChange: (files: ProcessedEvidenceFile[]) => void;
@@ -177,7 +177,7 @@ export const EvidenceUpload: React.FC<EvidenceUploadProps> = ({
 
         {isProcessing ? (
           <div className="flex flex-col items-center justify-center py-4 text-slate-600">
-            <Loader2 className="w-8 h-8 text-emerald-600 animate-spin mb-2" />
+            <BrandRing className="w-8 h-8 mb-2" />
             <p className="text-sm font-semibold text-slate-800">Processing and sanitizing files...</p>
             <p className="text-xs text-slate-500 mt-1">
               Stripping EXIF/GPS tags, re-encoding JPEG, optimizing dimensions to ≤1600px.
