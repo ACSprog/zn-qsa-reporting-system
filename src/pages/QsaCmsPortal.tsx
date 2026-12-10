@@ -698,8 +698,12 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
 
   if (isVerifyingAuth) {
     // While the sign-in and role are being checked (usually a split second), show just the
-    // plain console background: no message, no spinner.
-    return <div className="min-h-screen bg-[#081f11]" aria-busy="true" />;
+    // brand ring on the plain console background: no message.
+    return (
+      <div className="min-h-screen bg-[#081f11] flex items-center justify-center" aria-busy="true">
+        <BrandRing className="w-10 h-10" />
+      </div>
+    );
   }
 
   // 2. Not signed in / Access Denied Screen (CMS Access Barrier)

@@ -13,9 +13,24 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+      .boot-ring { width: 40px; height: 40px; border-radius: 9999px; border: 3px solid rgba(203, 213, 225, 0.9);
+        border-top-color: #1f1f1f; box-shadow: 0 0 0 1px #fff, inset 0 0 0 1px #fff;
+        animation: boot-spin .9s linear infinite, boot-colours 3.6s linear infinite; }
+      @keyframes boot-spin { to { transform: rotate(360deg); } }
+      @keyframes boot-colours { 0%,22% { border-top-color: #1f1f1f; } 25%,47% { border-top-color: #E1261C; }
+        50%,72% { border-top-color: #F37C1C; } 75%,97% { border-top-color: #1B8E44; } 100% { border-top-color: #1f1f1f; } }
+      @media (prefers-reduced-motion: reduce) { .boot-ring { animation-duration: 2.5s, 10s; } }
+    </style>
   </head>
   <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen">
-    <div id="root"></div>
+    <div id="root">
+      <!-- First-load ring: shown until the app starts and replaces #root's contents.
+           Same look as the BrandRing component (plain CSS, no script, CSP-safe). -->
+      <div style="min-height:100vh;display:flex;align-items:center;justify-content:center" aria-busy="true">
+        <span class="boot-ring"></span>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
