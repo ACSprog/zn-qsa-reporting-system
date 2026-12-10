@@ -36,6 +36,7 @@ export interface CaseReceipt {
 }
 import { submitSafetyReport } from '../lib/firebase';
 import { ZambiaAirwaysLogo } from './ZambiaAirwaysLogo';
+import { isValidContact } from '../lib/contact';
 
 interface FormRendererProps {
   form: FormType;
@@ -121,6 +122,13 @@ export const FormRenderer: React.FC<FormRendererProps> = ({
     if (reporting !== 'Anonymous') {
       if (!formData.name || !formData.name.trim()) {
         newErrors.name = 'Reporter Name is required for Open and Confidential reports.';
+      }
+      // QSA must be able to reach Open and Confidential reporters
+      const contact = (formData.contact || '').trim();
+      if (!contact) {
+        newErrors.contact = 'Contact (phone or email) is required for Open and Confidential reports.';
+      } else if (!isValidContact(contact)) {
+        newErrors.contact = 'Enter an email address, or a phone number or extension (at least 3 digits).';
       }
     }
 
@@ -383,10 +391,10 @@ export const FormRenderer: React.FC<FormRendererProps> = ({
               <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                   <h3 className="text-sm font-bold text-slate-800">
-                    Reporter Contact Details ({reporting})
+                    Reporter Contact Details ({reporting === 'Named' ? 'Open' : reporting})
                   </h3>
                   <span className="text-xs text-slate-500">
-                    Name is mandatory for {reporting} reports
+                    Name and contact are mandatory for {reporting === 'Named' ? 'Open' : reporting} reports
                   </span>
                 </div>
 
@@ -440,18 +448,24 @@ export const FormRenderer: React.FC<FormRendererProps> = ({
                     />
                   </div>
 
-                  {/* Contact */}
-                  <div>
+                  {/* Contact (required for Open and Confidential reports) */}
+                  <div id="field-contact">
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Contact (Phone or Email)
+                      Contact (Phone or Email) <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="text"
                       value={formData.contact || ''}
                       onChange={(e) => handleInputChange('contact', e.target.value)}
                       placeholder="Extension, phone number, or company email"
-                      className="w-full px-3.5 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#1B8E44] focus:border-[#1B8E44]"
+                      autoComplete="tel email"
+                      className={`w-full px-3.5 py-2 text-sm rounded-lg border focus:outline-none focus:ring-2 ${
+                        errors.contact
+                          ? 'border-rose-300 focus:ring-rose-400 bg-rose-50/30'
+                          : 'border-slate-300 focus:ring-[#1B8E44] focus:border-[#1B8E44]'
+                      }`}
                     />
+                    {errors.contact && <p className="text-xs text-rose-600 mt-1">{errors.contact}</p>}
                   </div>
                 </div>
               </div>

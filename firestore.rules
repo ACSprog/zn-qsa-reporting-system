@@ -433,7 +433,9 @@ service cloud.firestore {
         && request.resource.data.name is string && request.resource.data.name.size() <= 300
         && request.resource.data.department is string && request.resource.data.department.size() <= 300
         && request.resource.data.position is string && request.resource.data.position.size() <= 300
-        && request.resource.data.contact is string && request.resource.data.contact.size() <= 300
+        // Contact is required for Open and Confidential reports (QSA must be able to reach them)
+        && request.resource.data.contact is string && request.resource.data.contact.size() >= 3
+        && request.resource.data.contact.size() <= 300
         // "Email me my case number" address (Open / Confidential only; never for Anonymous)
         && (!('email' in request.resource.data)
           || (request.resource.data.email is string && request.resource.data.email.size() <= 254));
