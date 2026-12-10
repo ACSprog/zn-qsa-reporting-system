@@ -207,6 +207,14 @@ describe('reporter identities', () => {
     await assertSucceeds(b.commit());
   });
 
+  it('must include a contact (phone or email)', async () => {
+    const db = publicDb();
+    const b = writeBatch(db);
+    b.set(doc(db, 'hazard', 'HAZ-20261202-NOCON'), newReport('HAZ-20261202-NOCON', { reporting: 'Named' }));
+    b.set(doc(db, 'identities', 'HAZ-20261202-NOCON'), { ...identity('HAZ-20261202-NOCON'), contact: '' });
+    await assertFails(b.commit());
+  });
+
   it('can never be attached to an existing (e.g. anonymous) case', async () => {
     await assertFails(setDoc(doc(publicDb(), 'identities', 'HAZ-20261202-EXIST'), identity('HAZ-20261202-EXIST')));
   });
