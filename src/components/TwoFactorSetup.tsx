@@ -17,7 +17,7 @@ import { getFirebaseHandles, withCmsContinueLink } from '../lib/firebase';
 import { ZambiaAirwaysLogo } from './ZambiaAirwaysLogo';
 import { AUTHENTICATOR_ISSUER } from '../config/env';
 
-import { BrandRing } from './BrandRing';
+import { EngineLoader } from './EngineLoader';
 const ISSUER = AUTHENTICATOR_ISSUER;
 
 function friendly(e: any): string {
@@ -205,7 +205,7 @@ const EnrollFlow: React.FC<FlowProps> = ({ onEnrolled }) => {
                 </div>
               </div>
             ) : busy ? (
-              <BrandRing className="w-5 h-5" />
+              <EngineLoader className="w-5 h-5" />
             ) : (
               <button type="button" onClick={startSecret} className="px-3 py-1.5 rounded-lg border border-slate-300 font-bold">
                 Show QR code
@@ -236,7 +236,7 @@ const EnrollFlow: React.FC<FlowProps> = ({ onEnrolled }) => {
             disabled={!secret || busy || code.replace(/\s/g, '').length < 6}
             className="px-4 py-2 rounded-lg bg-[#1B8E44] hover:bg-[#147236] text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
           >
-            {busy && secret ? <BrandRing className="w-3.5 h-3.5" /> : <ShieldCheck className="w-3.5 h-3.5" />}
+            {busy && secret ? <EngineLoader className="w-3.5 h-3.5" /> : <ShieldCheck className="w-3.5 h-3.5" />}
             Turn on 2FA
           </button>
         </div>

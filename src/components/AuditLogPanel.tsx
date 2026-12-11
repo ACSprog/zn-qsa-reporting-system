@@ -19,7 +19,7 @@ import {
 import { openCasePack } from '../lib/casePack';
 import { currentActor } from '../lib/firebase';
 
-import { BrandRing } from './BrandRing';
+import { EngineLoader } from './EngineLoader';
 interface Props {
   reports: BaseReportData[];
 }
@@ -237,7 +237,7 @@ export default function AuditLogPanel({ reports }: Props) {
           <div className="flex gap-2">
             <input value={caseNo} onChange={(e) => setCaseNo(e.target.value)} placeholder="Case number, e.g. HZ-20261112-0007" className={`${input} flex-1 font-mono`} />
             <button onClick={exportPack} disabled={packBusy} className="px-3 py-1.5 rounded-lg bg-[#0d3b1f] hover:bg-[#164a27] text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50">
-              {packBusy ? <BrandRing className="w-3.5 h-3.5" /> : <FileDown className="w-3.5 h-3.5" />} Case audit pack
+              {packBusy ? <EngineLoader className="w-3.5 h-3.5" /> : <FileDown className="w-3.5 h-3.5" />} Case audit pack
             </button>
           </div>
           {packMsg && <p className={`text-[11px] font-semibold ${packMsg.ok ? 'text-emerald-700' : 'text-rose-700'}`}>{packMsg.text}</p>}
@@ -273,7 +273,7 @@ export default function AuditLogPanel({ reports }: Props) {
             <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={`${input} block mt-0.5`} />
           </label>
           <button onClick={load} disabled={loading} className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold flex items-center gap-1.5">
-            {loading ? <BrandRing className="w-3.5 h-3.5" /> : <RefreshCw className="w-3.5 h-3.5" />} Load period
+            {loading ? <EngineLoader className="w-3.5 h-3.5" /> : <RefreshCw className="w-3.5 h-3.5" />} Load period
           </button>
           <div className="flex-1" />
           <button onClick={exportExcel} disabled={!shown.length} className="px-3 py-1.5 rounded-lg bg-[#1B8E44] hover:bg-[#147236] text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50">

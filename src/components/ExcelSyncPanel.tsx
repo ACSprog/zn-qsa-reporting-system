@@ -9,7 +9,7 @@ import { reportGroup } from '../lib/display';
 import { restoreReportToExcel } from '../lib/restoreToExcel';
 import { FORMS_META } from '../config/fields';
 
-import { BrandRing } from './BrandRing';
+import { EngineLoader } from './EngineLoader';
 type GroupFilter = 'all' | 'hazard' | 'occurrence' | 'concern';
 
 const GROUP_LABEL: Record<Exclude<GroupFilter, 'all'>, string> = {
@@ -212,7 +212,7 @@ export default function ExcelSyncPanel({ reports, role }: Props) {
                 </div>
                 <div className="flex justify-between text-[11px] text-slate-500">
                   <span className="flex items-center gap-1.5">
-                    {running && <BrandRing className="w-3 h-3" />}
+                    {running && <EngineLoader className="w-3 h-3" />}
                     {running ? `Sending ${progress.done + 1} of ${progress.total}: ${progress.current}` : `Finished ${progress.done} of ${progress.total}`}
                   </span>
                   <span className="font-bold">{pct}%</span>

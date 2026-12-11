@@ -14,21 +14,22 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <style>
-      .boot-ring { width: 40px; height: 40px; border-radius: 9999px; border: 3px solid rgba(203, 213, 225, 0.9);
-        border-top-color: #1f1f1f; box-shadow: 0 0 0 1px #fff, inset 0 0 0 1px #fff;
-        animation: boot-spin .9s linear infinite, boot-colours 3.6s linear infinite; }
+      /* the engine casing is 3 cm across (it spans 96 of the drawing's 124 units; the rest is the green disc) */
+      .boot-engine { width: calc(3cm * 124 / 96); height: calc(3cm * 124 / 96); }
+      .boot-engine .engine-fan { transform-box: view-box; transform-origin: 60px 52px; animation: boot-spin .7s linear infinite; }
+      .boot-engine .engine-lip { stroke: #ffffff; animation: boot-colours 3.6s linear infinite; }
       @keyframes boot-spin { to { transform: rotate(360deg); } }
-      @keyframes boot-colours { 0%,22% { border-top-color: #1f1f1f; } 25%,47% { border-top-color: #E1261C; }
-        50%,72% { border-top-color: #F37C1C; } 75%,97% { border-top-color: #1B8E44; } 100% { border-top-color: #1f1f1f; } }
-      @media (prefers-reduced-motion: reduce) { .boot-ring { animation-duration: 2.5s, 10s; } }
+      @keyframes boot-colours { 0%,22% { stroke: #ffffff; } 25%,47% { stroke: #ff4a3d; }
+        50%,72% { stroke: #F37C1C; } 75%,97% { stroke: #3fc46e; } 100% { stroke: #ffffff; } }
+      @media (prefers-reduced-motion: reduce) { .boot-engine .engine-fan { animation-duration: 2.5s; } .boot-engine .engine-lip { animation-duration: 10s; } }
     </style>
   </head>
   <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen">
     <div id="root">
-      <!-- First-load ring: shown until the app starts and replaces #root's contents.
-           Same look as the BrandRing component (plain CSS, no script, CSP-safe). -->
-      <div style="min-height:100vh;display:flex;align-items:center;justify-content:center" aria-busy="true">
-        <span class="boot-ring"></span>
+      <!-- First-load engine: shown until the app starts and replaces #root's contents.
+           Same drawing as the EngineLoader component (plain CSS, no script, CSP-safe). -->
+      <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#081f11" aria-busy="true">
+        <svg class="boot-engine" viewBox="-2 -10 124 124" aria-hidden="true"><circle cx="60" cy="52" r="62" fill="#081f11"/><path d="M60 4C88 4 108 24 108 52C108 72 100 88 90 96L30 96C20 88 12 72 12 52C12 24 32 4 60 4Z" fill="#c9d0d6"/><path class="engine-lip" d="M60 4C88 4 108 24 108 52C108 72 100 88 90 96L30 96C20 88 12 72 12 52C12 24 32 4 60 4Z" fill="none" stroke-width="6"/><path d="M60 11C84 11 101 28 101 52C101 69 94 82 86 89L34 89C26 82 19 69 19 52C19 28 36 11 60 11Z" fill="#b6bec5"/><circle cx="60" cy="52" r="38" fill="#171b1f"/><g class="engine-fan"><path d="M59.0 40.0Q60.5 26.0 63.9 14.7L72.2 16.5Q66.3 26.8 61.0 40.0ZM62.1 40.2Q67.2 27.0 73.4 17.0L81.0 20.9Q72.6 29.3 64.1 40.7ZM65.1 41.1Q73.4 29.7 82.0 21.7L88.3 27.4Q78.1 33.3 66.9 42.2ZM67.7 42.8Q78.7 33.9 89.1 28.4L93.7 35.6Q82.3 38.6 69.2 44.3ZM69.8 45.1Q82.7 39.4 94.3 36.7L96.8 44.8Q85.0 44.8 70.9 46.9ZM71.3 47.9Q85.2 45.7 97.0 46.1L97.4 54.6Q86.0 51.5 71.8 49.9ZM72.0 51.0Q86.0 52.5 97.3 55.9L95.5 64.2Q85.2 58.3 72.0 53.0ZM71.8 54.1Q85.0 59.2 95.0 65.4L91.1 73.0Q82.7 64.6 71.3 56.1ZM70.9 57.1Q82.3 65.4 90.3 74.0L84.6 80.3Q78.7 70.1 69.8 58.9ZM69.2 59.7Q78.1 70.7 83.6 81.1L76.4 85.7Q73.4 74.3 67.7 61.2ZM66.9 61.8Q72.6 74.7 75.3 86.3L67.2 88.8Q67.2 77.0 65.1 62.9ZM64.1 63.3Q66.3 77.2 65.9 89.0L57.4 89.4Q60.5 78.0 62.1 63.8ZM61.0 64.0Q59.5 78.0 56.1 89.3L47.8 87.5Q53.7 77.2 59.0 64.0ZM57.9 63.8Q52.8 77.0 46.6 87.0L39.0 83.1Q47.4 74.7 55.9 63.3ZM54.9 62.9Q46.6 74.3 38.0 82.3L31.7 76.6Q41.9 70.7 53.1 61.8ZM52.3 61.2Q41.3 70.1 30.9 75.6L26.3 68.4Q37.7 65.4 50.8 59.7ZM50.2 58.9Q37.3 64.6 25.7 67.3L23.2 59.2Q35.0 59.2 49.1 57.1ZM48.7 56.1Q34.8 58.3 23.0 57.9L22.6 49.4Q34.0 52.5 48.2 54.1ZM48.0 53.0Q34.0 51.5 22.7 48.1L24.5 39.8Q34.8 45.7 48.0 51.0ZM48.2 49.9Q35.0 44.8 25.0 38.6L28.9 31.0Q37.3 39.4 48.7 47.9ZM49.1 46.9Q37.7 38.6 29.7 30.0L35.4 23.7Q41.3 33.9 50.2 45.1ZM50.8 44.3Q41.9 33.3 36.4 22.9L43.6 18.3Q46.6 29.7 52.3 42.8ZM53.1 42.2Q47.4 29.3 44.7 17.7L52.8 15.2Q52.8 27.0 54.9 41.1ZM55.9 40.7Q53.7 26.8 54.1 15.0L62.6 14.6Q59.5 26.0 57.9 40.2Z" fill="#8e99a2" stroke="#4d5760" stroke-width=".5"/></g><circle cx="60" cy="52" r="12.5" fill="#111518"/><g class="engine-fan"><path d="M60 52C60 45 64.5 40.5 70.5 43C66 43.5 62.5 47 62.5 52Z" fill="#ffffff"/></g></svg>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

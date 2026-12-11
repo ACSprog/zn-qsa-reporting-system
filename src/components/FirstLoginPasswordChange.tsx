@@ -7,7 +7,7 @@ import { KeyRound, AlertTriangle, LogOut } from 'lucide-react';
 import { changeOwnPassword, clearMustChangePassword, isWelcomeFlowConfigured } from '../lib/accounts';
 import { AuthShell, NewPasswordFields, PasswordField, checkPassword, setLoginNotice } from './PasswordUI';
 
-import { BrandRing } from './BrandRing';
+import { EngineLoader } from './EngineLoader';
 interface Props {
   email: string;
   /** Called after the password is changed (the CMS then signs out to the sign-in page) */
@@ -85,7 +85,7 @@ export const FirstLoginPasswordChange: React.FC<Props> = ({ email, onPasswordCha
           disabled={busy || !current || !checkPassword(next, next2).acceptable}
           className="w-full py-3.5 rounded-xl bg-[#1B8E44] hover:bg-[#147236] text-white font-extrabold text-sm shadow-lg shadow-[#1B8E44]/25 flex items-center justify-center gap-2 disabled:opacity-50 disabled:shadow-none transition"
         >
-          {busy ? <BrandRing className="w-4 h-4" /> : <KeyRound className="w-4 h-4 text-[#F37C1C]" />}
+          {busy ? <EngineLoader className="w-4 h-4" /> : <KeyRound className="w-4 h-4 text-[#F37C1C]" />}
           Save password
         </button>
         {!isWelcomeFlowConfigured() && (

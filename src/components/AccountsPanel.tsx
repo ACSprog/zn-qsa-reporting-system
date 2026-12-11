@@ -53,7 +53,7 @@ import { CmsRole } from '../types';
 import { TwoFactorStatus } from './TwoFactorSetup';
 import { NewPasswordFields, PasswordField, checkPassword } from './PasswordUI';
 
-import { BrandRing } from './BrandRing';
+import { EngineLoader } from './EngineLoader';
 interface AccountsPanelProps {
   currentUid: string;
   currentEmail: string;
@@ -445,7 +445,7 @@ export const AccountsPanel: React.FC<AccountsPanelProps> = ({ currentUid, curren
                 disabled={savingSecurity}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold disabled:opacity-50 bg-[#1B8E44] hover:bg-[#147236] text-white"
               >
-                {savingSecurity ? <BrandRing className="w-3.5 h-3.5" /> : <ShieldCheck className="w-3.5 h-3.5" />}
+                {savingSecurity ? <EngineLoader className="w-3.5 h-3.5" /> : <ShieldCheck className="w-3.5 h-3.5" />}
                 Require 2FA for everyone
               </button>
             )}
@@ -636,7 +636,7 @@ export const AccountsPanel: React.FC<AccountsPanelProps> = ({ currentUid, curren
                           }`}
                         >
                           {busy ? (
-                            <BrandRing className="w-3.5 h-3.5" />
+                            <EngineLoader className="w-3.5 h-3.5" />
                           ) : acc.locked ? (
                             <LockOpen className="w-3.5 h-3.5" />
                           ) : (
@@ -801,7 +801,7 @@ export const AccountsPanel: React.FC<AccountsPanelProps> = ({ currentUid, curren
             </div>
           )}
           <button type="submit" disabled={adding} className={primaryBtn}>
-            {adding ? <BrandRing className="w-3.5 h-3.5" /> : <UserPlus className="w-3.5 h-3.5" />}
+            {adding ? <EngineLoader className="w-3.5 h-3.5" /> : <UserPlus className="w-3.5 h-3.5" />}
             Add user
           </button>
         </form>
@@ -817,7 +817,7 @@ export const AccountsPanel: React.FC<AccountsPanelProps> = ({ currentUid, curren
           <NewPasswordFields value={newPw} repeat={newPw2} onChange={setNewPw} onRepeatChange={setNewPw2} disabled={changingPw} />
           <NoticeBox notice={pwNotice} />
           <button type="submit" disabled={changingPw} className={primaryBtn}>
-            {changingPw ? <BrandRing className="w-3.5 h-3.5" /> : <KeyRound className="w-3.5 h-3.5" />}
+            {changingPw ? <EngineLoader className="w-3.5 h-3.5" /> : <KeyRound className="w-3.5 h-3.5" />}
             Change password
           </button>
         </form>

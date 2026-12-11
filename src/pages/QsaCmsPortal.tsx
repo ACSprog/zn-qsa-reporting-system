@@ -92,7 +92,7 @@ import { SessionGuard, markCmsActivity, clearCmsActivity } from '../components/S
 import { takeLoginNotice, setLoginNotice } from '../components/PasswordUI';
 import { ZambiaAirwaysLogo } from '../components/ZambiaAirwaysLogo';
 
-import { BrandRing } from '../components/BrandRing';
+import { EngineLoader } from '../components/EngineLoader';
 const ISSUER_LABEL = AUTHENTICATOR_ISSUER;
 
 // CMS Configuration lives in its own file and is only downloaded for a Super Admin: other roles
@@ -113,6 +113,10 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
   // Authentication & Authorization state
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [isVerifyingAuth, setIsVerifyingAuth] = useState<boolean>(true);
+  // The engine loading screen stays up for at least MIN_CHECK_SCREEN_MS when the console is
+  // opened from the public site (a fresh page load already showed it for 1.2 s, see main.tsx).
+  const MIN_CHECK_SCREEN_MS = 1200;
+  const checkScreen = useRef({ openedAt: performance.now(), holdOnce: performance.now() > 2500 });
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
   const [isQsaAdmin, setIsQsaAdmin] = useState<boolean>(false);
   const [role, setRole] = useState<CmsRole | null>(null);
@@ -253,6 +257,11 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
         setIsQsaAdmin(false);
         setRole(null);
         setMustChangePassword(false);
+      }
+      if (checkScreen.current.holdOnce) {
+        checkScreen.current.holdOnce = false;
+        const left = MIN_CHECK_SCREEN_MS - (performance.now() - checkScreen.current.openedAt);
+        if (left > 0) await new Promise((resolve) => setTimeout(resolve, left));
       }
       setIsVerifyingAuth(false);
     });
@@ -698,10 +707,11 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
 
   if (isVerifyingAuth) {
     // While the sign-in and role are being checked (usually a split second), show just the
-    // brand ring on the plain console background: no message.
+    // 737 engine loader on the dark green console background: no message.
     return (
       <div className="min-h-screen bg-[#081f11] flex items-center justify-center" aria-busy="true">
-        <BrandRing className="w-10 h-10" />
+        {/* engine casing 3 cm across (96 of the drawing's 124 units) */}
+        <EngineLoader className="w-[calc(3cm*124/96)] h-[calc(3cm*124/96)]" />
       </div>
     );
   }
@@ -817,7 +827,7 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
                   disabled={isSubmittingAuth || mfaCode.replace(/\s/g, '').length < 6}
                   className="w-full py-3 px-4 rounded-xl bg-[#1B8E44] hover:bg-[#147236] text-white font-extrabold text-xs sm:text-sm shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-60"
                 >
-                  {isSubmittingAuth ? <BrandRing className="w-4 h-4" /> : <KeyRound className="w-4 h-4 text-[#F37C1C]" />}
+                  {isSubmittingAuth ? <EngineLoader className="w-4 h-4" /> : <KeyRound className="w-4 h-4 text-[#F37C1C]" />}
                   <span>Verify and sign in</span>
                 </button>
                 <button
@@ -915,7 +925,7 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
               >
                 {isSubmittingAuth ? (
                   <>
-                    <BrandRing className="w-4 h-4" />
+                    <EngineLoader className="w-4 h-4" />
                     <span>Authenticating...</span>
                   </>
                 ) : (
@@ -1013,7 +1023,7 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
                     disabled={isResetting}
                     className="px-4 py-1.5 rounded-lg bg-[#1B8E44] hover:bg-[#147236] text-white text-xs font-bold shadow-2xs flex items-center gap-1.5"
                   >
-                    {isResetting ? <BrandRing className="w-3.5 h-3.5" /> : null}
+                    {isResetting ? <EngineLoader className="w-3.5 h-3.5" /> : null}
                     <span>Send Reset Email</span>
                   </button>
                 </div>
@@ -1338,7 +1348,7 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
                   onClick={() => answerPending(true)}
                   className="px-3.5 py-2 rounded-lg bg-[#DE2010] hover:bg-red-700 text-white text-xs font-bold disabled:opacity-50 flex items-center gap-1.5"
                 >
-                  {answeringPending && <BrandRing className="w-3.5 h-3.5" />} Approve
+                  {answeringPending && <EngineLoader className="w-3.5 h-3.5" />} Approve
                 </button>
               </div>
             </div>
@@ -1664,7 +1674,7 @@ export const QsaCmsPortal: React.FC<QsaCmsPortalProps> = ({ onNavigatePublicSite
                         disabled={bulkStatus?.kind === 'busy'}
                         className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#DE2010] hover:bg-[#b81a0d] text-white font-bold disabled:opacity-50"
                       >
-                        {bulkStatus?.kind === 'busy' ? <BrandRing className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}
+                        {bulkStatus?.kind === 'busy' ? <EngineLoader className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}
                         Delete selected permanently ({selectedIds.size})
                       </button>
                       )}
