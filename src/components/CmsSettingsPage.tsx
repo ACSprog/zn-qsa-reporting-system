@@ -20,7 +20,7 @@ import {
 } from '../lib/announcement';
 import { LEVEL_STYLE, formatWhen } from './AnnouncementBanner';
 
-import { BrandRing } from './BrandRing';
+import { EngineLoader } from './EngineLoader';
 /* ------------------------------------------------------------------ */
 /* Menu entry                                                          */
 /* ------------------------------------------------------------------ */
@@ -298,7 +298,7 @@ export const AnnouncementEditor: React.FC<{ currentEmail: string }> = ({ current
               disabled={busy || !message.trim()}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1B8E44] hover:bg-[#147236] text-white text-xs font-bold disabled:opacity-50"
             >
-              {busy ? <BrandRing className="w-3.5 h-3.5" /> : <Megaphone className="w-3.5 h-3.5" />}
+              {busy ? <EngineLoader className="w-3.5 h-3.5" /> : <Megaphone className="w-3.5 h-3.5" />}
               {editingId ? 'Save changes' : 'Publish'}
             </button>
             <button type="button" onClick={() => setFormOpen(false)} className="px-3.5 py-2 rounded-lg text-slate-600 hover:bg-slate-100 text-xs font-bold">
