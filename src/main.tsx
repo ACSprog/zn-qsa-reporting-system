@@ -6,7 +6,7 @@ import App from './App.tsx';
 import './index.css';
 
 /**
- * Keep the first-load engine (drawn by index.html) on screen for at least this long, so
+ * Keep the first-load ring (drawn by index.html) on screen for at least this long, so
  * it is actually seen: on a fast connection the app would otherwise replace it in a blink.
  */
 const MIN_LOADING_SCREEN_MS = 1200;

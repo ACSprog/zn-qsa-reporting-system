@@ -37,7 +37,7 @@ import { submitSafetyReport } from '../lib/firebase';
 import { ZambiaAirwaysLogo } from './ZambiaAirwaysLogo';
 import { isValidContact } from '../lib/contact';
 
-import { EngineLoader } from './EngineLoader';
+import { BrandRing } from './BrandRing';
 interface FormRendererProps {
   form: FormType;
   onSuccess: (reportId: string, reporting: ReportingType, receipt?: CaseReceipt) => void;
@@ -853,7 +853,7 @@ export const FormRenderer: React.FC<FormRendererProps> = ({
             >
               {isSubmitting ? (
                 <>
-                  <EngineLoader className="w-4 h-4" />
+                  <BrandRing className="w-4 h-4" />
                   <span>Uploading & Submitting Report...</span>
                 </>
               ) : (
