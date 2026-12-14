@@ -33,7 +33,14 @@ export const HomePage: React.FC<HomePageProps> = ({ onSelectForm }) => {
         <div className="absolute -bottom-12 -left-12 w-96 h-96 bg-[#1B8E44]/15 rounded-full blur-3xl pointer-events-none" />
 
         <div className="max-w-5xl mx-auto text-center space-y-4 relative z-10">
-
+          {/* Safety Reporting System banner (navy recoloured to the Zambia Airways green) */}
+          <img
+            src="/safety-reporting-banner.webp"
+            alt="Safety Reporting System: See something. Say something. Make safety happen. Reports are handled with confidentiality and in accordance with our Just Culture principles."
+            width={1630}
+            height={765}
+            className="w-full h-auto rounded-2xl shadow-lg border border-[#1b8e44]/40"
+          />
 
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white leading-tight">
             Safety Reporting System
