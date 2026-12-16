@@ -9,10 +9,7 @@ import {
   Shield,
   HelpCircle,
   ArrowRight,
-  ShieldCheck,
-  Lock,
-  EyeOff,
-  HeartHandshake
+  ShieldCheck
 } from 'lucide-react';
 import { FormType } from '../types';
 import { FORMS_META } from '../config/fields';
@@ -27,12 +24,12 @@ export const HomePage: React.FC<HomePageProps> = ({ onSelectForm }) => {
   return (
     <div className="space-y-12">
       {/* Hero Section with Official Zambia Airways Palette */}
-      <section className="!mb-0 bg-gradient-to-b from-[#0d3b1f] via-[#104926] to-[#092a16] text-white py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-b border-[#1b8e44]/40 shadow-md relative overflow-hidden">
+      <section className="!mb-0 bg-gradient-to-b from-[#0d3b1f] via-[#104926] to-[#092a16] text-white py-8 sm:py-10 px-4 sm:px-6 lg:px-8 border-b border-[#1b8e44]/40 shadow-md relative overflow-hidden">
         {/* Subtle decorative background watermarks */}
         <div className="absolute -top-12 -right-12 w-96 h-96 bg-[#F37C1C]/5 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-12 -left-12 w-96 h-96 bg-[#1B8E44]/15 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="max-w-5xl mx-auto text-center space-y-4 relative z-10">
+        <div className="max-w-5xl mx-auto relative z-10">
           {/* Safety Reporting System banner (navy recoloured to the Zambia Airways green) */}
           <img
             src="/safety-reporting-banner.webp"
@@ -42,45 +39,6 @@ export const HomePage: React.FC<HomePageProps> = ({ onSelectForm }) => {
             className="w-full h-auto rounded-2xl shadow-lg border border-[#1b8e44]/40"
           />
 
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white leading-tight">
-            Safety Reporting System
-          </h1>
-
-          <p className="text-sm sm:text-base text-emerald-100/90 max-w-3xl mx-auto leading-relaxed">
-            Report any hazard, operational incident, accident, or safety concern.
-            Every submission is reviewed by Quality & Safety Assurance (QSA) to safeguard our passengers, flight crew, ground personnel, and aircraft.
-          </p>
-
-          {/* Core Guarantees Banner */}
-          <div className="pt-6 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-3xl mx-auto text-left text-xs">
-            <div className="bg-[#0e3c20]/90 border border-[#1b8e44]/60 rounded-xl p-3 flex items-start gap-2.5 shadow-sm">
-              <EyeOff className="w-5 h-5 text-[#F37C1C] shrink-0 mt-0.5" />
-              <div>
-                <strong className="text-white font-bold block">100% Anonymous Option</strong>
-                <span className="text-emerald-100/70">No IP addresses, device metadata or personal logs stored.</span>
-              </div>
-            </div>
-
-            <div className="bg-[#0e3c20]/90 border border-[#1b8e44]/60 rounded-xl p-3 flex items-start gap-2.5 shadow-sm">
-              <Lock className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
-              <div>
-                <strong className="text-white font-bold block">Confidential Handling</strong>
-                <span className="text-emerald-100/70">Strictly restricted to designated QSA Safety Officers.</span>
-              </div>
-            </div>
-
-            <div className="sm:col-span-2 bg-[#0e3c20]/90 border border-[#1b8e44]/60 rounded-xl p-3.5 flex items-start gap-2.5 shadow-sm">
-              <HeartHandshake className="w-5 h-5 text-emerald-300 shrink-0 mt-0.5" />
-              <div>
-                <strong className="text-white font-bold block">Just Culture Commitment</strong>
-                <span className="text-emerald-100/80 leading-relaxed">
-                  We encourage open and honest reporting. All reports will be treated fairly and confidentially. Employees will not
-                  be penalised for reporting genuine safety concerns or honest mistakes. We believe in learning, accountability and
-                  continuous improvement.
-                </span>
-              </div>
-            </div>
-          </div>
         </div>
       </section>
 

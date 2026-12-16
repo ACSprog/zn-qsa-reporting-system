@@ -31,6 +31,11 @@ export const Footer: React.FC = () => {
               <p className="text-emerald-100 text-xs sm:text-sm mt-0.5">
                 Thank you for reporting. QSA will review the report and determine any required risk assessment, investigation or corrective action.
               </p>
+              <p className="text-emerald-100/80 text-xs sm:text-sm mt-1.5 leading-relaxed">
+                We encourage open and honest reporting. All reports will be treated fairly and confidentially. Employees will not
+                be penalised for reporting genuine safety concerns or honest mistakes. We believe in learning, accountability and
+                continuous improvement.
+              </p>
             </div>
           </div>
           <div className="shrink-0 flex items-center justify-center gap-2 text-xs font-bold text-[#F37C1C] bg-[#F37C1C]/15 px-3.5 py-2 rounded-lg border border-[#F37C1C]/40">
