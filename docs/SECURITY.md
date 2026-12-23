@@ -57,7 +57,7 @@ App Check makes Firebase accept requests only from the real website, which stops
 flooding the public form (the free daily write quota is 20,000). It is free with reCAPTCHA v3.
 
 1. Create a reCAPTCHA **v3** key at https://www.google.com/recaptcha/admin for
-   `qsareport.zambia-airways.com` (and a separate one for the test site).
+   `qsareporting.zambia-airways.com` (and a separate one for the test site).
 2. Firebase console → **App Check** → register the web app with the reCAPTCHA v3 *secret* key.
 3. Put the *site* key in `.env.live` as `VITE_RECAPTCHA_SITE_KEY` and deploy.
 4. Watch **App Check → Metrics** for a few days; when almost all requests are "verified",

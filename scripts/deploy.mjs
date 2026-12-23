@@ -2,7 +2,7 @@
  * Safe, manual deployment to the TEST or LIVE system.
  *
  *   npm run deploy:test      ->  zn-qsa-reporting-system-test
- *   npm run deploy:live      ->  the live project (qsareport.zambia-airways.com)
+ *   npm run deploy:live      ->  the live project (qsareporting.zambia-airways.com)
  *
  * What it does, in order (it stops at the first problem and changes nothing):
  *   1. Reads the settings for that environment only (.env.test or .env.live).

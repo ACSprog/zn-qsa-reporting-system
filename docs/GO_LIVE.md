@@ -1,4 +1,4 @@
-# Go-live runbook: qsareport.zambia-airways.com
+# Go-live runbook: qsareporting.zambia-airways.com
 
 Follow in order. Tick each step; keep this page with the UAT sign-off.
 
@@ -20,16 +20,16 @@ Follow in order. Tick each step; keep this page with the UAT sign-off.
 3. Put the project ID into `.firebaserc` under `"live"`, commit and push it (no secrets in it).
 4. On your PC: `firebase login` with the owner account, then
    ```bash
-   npm run setup:firebase -- --project <live-project-id> --email <first super admin> --password <temporary> --enable-2fa --action-url https://qsareport.zambia-airways.com
+   npm run setup:firebase -- --project <live-project-id> --email <first super admin> --password <temporary> --enable-2fa --action-url https://qsareporting.zambia-airways.com
    ```
    Database location `africa-south1` (cannot be changed later).
 
 ## C. Domain
 
-1. Firebase console (LIVE) → **Hosting** → **Add custom domain** → `qsareport.zambia-airways.com`.
+1. Firebase console (LIVE) → **Hosting** → **Add custom domain** → `qsareporting.zambia-airways.com`.
 2. Give the DNS records Firebase shows (TXT + A, or CNAME) to the team that manages
    **zambia-airways.com**. Wait until Firebase shows **Connected** and the certificate is issued.
-3. **Authentication → Settings → Authorized domains**: add `qsareport.zambia-airways.com`.
+3. **Authentication → Settings → Authorized domains**: add `qsareporting.zambia-airways.com`.
 
 ## D. Power Automate (LIVE)
 
@@ -59,7 +59,7 @@ build targets the live project and publishes rules + site together.
 
 ## G. Smoke test on LIVE (10 minutes)
 
-- [ ] https://qsareport.zambia-airways.com opens with a padlock
+- [ ] https://qsareporting.zambia-airways.com opens with a padlock
 - [ ] Submit one Anonymous hazard with a photo → case number shown; QSA alert arrives once
 - [ ] CMS `/admin`: sign in with 2FA
 - [ ] Open the case, save a review → "Saved ✓"; Case history shows it; Audit Log lists it

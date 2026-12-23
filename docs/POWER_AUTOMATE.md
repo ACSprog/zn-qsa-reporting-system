@@ -26,7 +26,7 @@ Ready-made HTML bodies are in [`email-templates/`](email-templates/): `reporter-
 (case-number receipt) and `qsa-alert-email.html` (QSA alert). Paste each into the e-mail step's
 body (code view). Every message from the website now includes:
 
-- `siteUrl`: the address of the site that sent it (test site or https://qsareport.zambia-airways.com);
+- `siteUrl`: the address of the site that sent it (test site or https://qsareporting.zambia-airways.com);
   the templates use it for the logo and the CMS link, so the same template works for TEST and LIVE;
 - `environment`: `test` or `live`, if you want a condition such as adding "[TEST]" to the subject.
 

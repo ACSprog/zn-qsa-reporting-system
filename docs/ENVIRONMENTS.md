@@ -6,7 +6,7 @@ The system runs as two completely separate copies. They share the code, nothing 
 |---|---|---|
 | Purpose | Trying changes, training, UAT | Real safety reports |
 | Firebase project | `zn-qsa-reporting-system-test` | Created at go-live by `zambiaiarwaysltd@gmail.com` |
-| Address | https://zn-qsa-reporting-system-test.web.app | https://qsareport.zambia-airways.com |
+| Address | https://zn-qsa-reporting-system-test.web.app | https://qsareporting.zambia-airways.com |
 | Settings file (on your PC only) | `.env.test` | `.env.live` |
 | `.firebaserc` alias | `test` | `live` |
 | Database, users, audit log | Its own | Its own, starts empty |
