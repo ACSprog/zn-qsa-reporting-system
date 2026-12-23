@@ -20,3 +20,6 @@ ui-debug.log
 
 # Database backups contain reporters' personal data: never commit them
 backups/
+
+# Firebase CLI hosting cache (written by every deploy)
+.firebase/
