@@ -21,6 +21,8 @@
     "test:e2e": "node tests/e2e/run.mjs",
     "deploy:test": "node scripts/deploy.mjs test",
     "deploy:live": "node scripts/deploy.mjs live",
+    "make:env:live": "node scripts/make-env.mjs live",
+    "make:env:test": "node scripts/make-env.mjs test",
     "backup": "node scripts/backup-firestore.mjs",
     "restore": "node scripts/restore-firestore.mjs",
     "test:rules": "firebase emulators:exec --only firestore --project demo-zn-qsa-rules \"vitest run --config vitest.rules.config.ts\"",

@@ -44,7 +44,7 @@ npm run dev
 Runs a real Firestore database and login system on your own computer, with the same security rules as production. Reports are shared between every tab, browser and device that opens the app, and are kept between restarts.
 
 **One-time setup**
-1. Install **Java 21 or newer** (e.g. from https://adoptium.net), needed by the Firestore emulator.
+1. Install **Java 25 or newer** (e.g. from https://adoptium.net), needed by the Firestore emulator.
 2. Install the Firebase CLI: `npm install -g firebase-tools`
 3. In `.env.local`, set `VITE_USE_FIREBASE_EMULATORS=true`.
 
