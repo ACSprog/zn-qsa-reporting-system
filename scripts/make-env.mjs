@@ -54,9 +54,13 @@ console.log('then press Enter. It ends at the closing "}".\n');
 
 const rl = createInterface({ input: process.stdin, terminal: false });
 let pasted = '';
+// The whole snippet from the console may be pasted, including "import { initializeApp } ..."
+// lines, which also contain "}". So only stop at a "}" once the settings themselves have begun.
+let started = false;
 rl.on('line', (line) => {
   pasted += line + '\n';
-  if (line.includes('}')) rl.close();
+  if (/firebaseConfig|apiKey/.test(line)) started = true;
+  if (started && /^\s*\}/.test(line)) rl.close();
 });
 
 rl.on('close', () => {
