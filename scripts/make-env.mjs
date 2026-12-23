@@ -20,7 +20,7 @@
  * example file (Power Automate addresses, token, reCAPTCHA key...) is kept as it is, to fill
  * in later with a text editor. The file is never committed (.gitignore covers .env*).
  */
-import { readFileSync, writeFileSync, existsSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, copyFileSync, constants } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,9 +47,6 @@ function fail(message) {
 }
 
 if (!existsSync(example)) fail(`${example} is missing. Run this from the project folder after "git pull".`);
-if (existsSync(target) && !force) {
-  fail(`.env.${env} already exists. To replace it, run:  npm run make:env:${env} -- --force`);
-}
 
 console.log(`\nCreating .env.${env}`);
 console.log('Paste the firebaseConfig block from the Firebase console (Project settings > Your apps),');
@@ -84,12 +81,25 @@ rl.on('close', () => {
     text = text.replace(new RegExp(`^${name}=.*$`, 'm'), `${name}=${values[key]}`);
   }
 
-  if (existsSync(target)) {
+  // The existence check and the write are one step (no gap for the file to change in between):
+  // without --force the file is only created if it doesn't exist yet ("wx").
+  if (force) {
     const backup = `${target}.backup-${Date.now()}`;
-    copyFileSync(target, backup);
-    console.log(`Kept a copy of the old file: ${backup}`);
+    try {
+      copyFileSync(target, backup, constants.COPYFILE_EXCL);
+      console.log(`Kept a copy of the old file: ${backup}`);
+    } catch (err) {
+      if (err.code !== 'ENOENT') throw err; // nothing to back up
+    }
+    writeFileSync(target, text);
+  } else {
+    try {
+      writeFileSync(target, text, { flag: 'wx' });
+    } catch (err) {
+      if (err.code === 'EEXIST') fail(`.env.${env} already exists. To replace it, run:  npm run make:env:${env} -- --force`);
+      throw err;
+    }
   }
-  writeFileSync(target, text);
 
   console.log(`\n✔ .env.${env} created for project "${values.projectId}".`);
   console.log('  Firebase settings are filled in. Still to fill in with a text editor, when ready:');
